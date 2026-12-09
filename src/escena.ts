@@ -1,6 +1,6 @@
 import { EscenaJuego } from './main'
 import { configurarCamara, modoCamara } from './camara'
-import { PuntaCanon } from './tipos'
+import { PuntaCanon, Particula } from './tipos'
 import * as geo from './geometria'
 import { CajaAABB } from './fisica'
 import { cargarTexturas, texturasJuego } from './texturas'
@@ -12,6 +12,7 @@ export class EscenaGrafica implements EscenaJuego {
   private texturas: texturasJuego | null = null
 
   private vaoSuelo: WebGLVertexArrayObject | null = null
+  private particulas: Particula[] = []
   private vaoMarLava: WebGLVertexArrayObject | null = null
   private vaoBordesSuelo: WebGLVertexArrayObject | null = null
   private vaoCielo: WebGLVertexArrayObject | null = null
@@ -104,6 +105,10 @@ export class EscenaGrafica implements EscenaJuego {
     { pos: [ -4.5, 0,   3.5], escala: 0.85 },
     { pos: [  4.5, 0,   3.5], escala: 0.85 },
   ]
+  
+  public fijarParticulas(particulas: Particula[]): void {
+     this.particulas = particulas
+  }
   
   public obtenerCajasEsferasLibres(): CajaAABB[] {
     const radio = 0.5
@@ -740,6 +745,40 @@ export class EscenaGrafica implements EscenaJuego {
 
     // antorchas billboard
     this.dibujarAntorchas(matrizVista)
+
+    // renderizado temporal de particulas sin textura
+    this.ff.disable('lighting')
+    this.gl.disable(this.gl.CULL_FACE)
+    this.sinTextura()
+    this.gl.bindVertexArray(this.vaoCuadro)
+
+    const modelParticula = mat4.create()
+    for (const p of this.particulas) {
+      if (!p.activa) continue
+
+      const t = p.vidaActual / p.vidaMaxima
+      const tamano = p.tamanoInicial + (p.tamanoFinal - p.tamanoInicial) * t
+
+      mat4.identity(modelParticula)
+      mat4.translate(modelParticula, modelParticula, p.posicion)
+
+      modelParticula[0] = matrizVista[0] * tamano
+      modelParticula[1] = matrizVista[4] * tamano
+      modelParticula[2] = matrizVista[8] * tamano
+      modelParticula[4] = matrizVista[1] * tamano
+      modelParticula[5] = matrizVista[5] * tamano
+      modelParticula[6] = matrizVista[9] * tamano
+      modelParticula[8] = matrizVista[2] * tamano
+      modelParticula[9] = matrizVista[6] * tamano
+      modelParticula[10] = matrizVista[10] * tamano
+
+      this.fijarModelo(modelParticula)
+      this.ff.setColor([1.0, 0.45, 0.1])
+      this.ff.drawElements(this.gl.TRIANGLES, this.numIndicesCuadro, this.gl.UNSIGNED_SHORT, 0)
+    }
+
+    this.gl.enable(this.gl.CULL_FACE)
+    this.ff.enable('lighting')
 
     this.dibujarInterfaz2D()
   }

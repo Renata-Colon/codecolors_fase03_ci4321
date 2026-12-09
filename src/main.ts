@@ -4,6 +4,7 @@ import { ManejadorEntrada } from './entrada'
 import { MotorFisico, CajaAABB } from './fisica'
 import { createFixedFunction } from './vendor/ff/ff'
 import { EscenaGrafica } from './escena'
+import { SistemaParticulas, PRESET_CENIZA_LAVA } from './particulas';
 
 // contrato de la escena
 export interface EscenaJuego {
@@ -21,6 +22,7 @@ export interface EscenaJuego {
   cargarTexturas: () => Promise<void>
   alternarTrayectoria: () => void
   fijarTrayectoria: (activa: boolean) => void
+  fijarParticulas: (particulas: Particula[]) => void // (recuerda importar Particula de './tipos')
 }
 
 // orquestador principal del juego
@@ -35,7 +37,8 @@ export class OrquestadorJuego {
   private reiniciandoPendiente = false
   private modoCamaraActual: modoCamara = 'tercera'
   private canvas: HTMLCanvasElement
-
+  private sistemaParticulas = new SistemaParticulas(2000)
+  
   constructor(canvas: HTMLCanvasElement, escena: EscenaJuego) {
     this.canvas = canvas
     this.escena = escena
@@ -127,6 +130,10 @@ export class OrquestadorJuego {
     const cajasEsferas = this.escena.obtenerCajasEsferasLibres()
     this.fisica.actualizar(this.estado, dt, cajasEsferas)
     
+    // Emitir cenizas continuamente desde el nivel del mar de lava (Y = -1.2)
+   this.sistemaParticulas.emitir(PRESET_CENIZA_LAVA, [0, -1.1, 0], [0, 1, 0])
+   this.sistemaParticulas.actualizar(dt)
+    
     if (this.estado.desplazamientoY <= -5) {
       this.reiniciar()
     }
@@ -145,6 +152,7 @@ export class OrquestadorJuego {
     this.escena.fijarTransformacionProyectil(this.estado.proyectil.posicion, this.estado.proyectil.activo)
     this.actualizarCamara()
     
+    this.escena.fijarParticulas(this.sistemaParticulas.pool)
     // fase tres renderizar
     this.escena.renderizar(this.matrices.vista as Float32Array, this.matrices.proyeccion as Float32Array)
     requestAnimationFrame(this.bucle.bind(this))
