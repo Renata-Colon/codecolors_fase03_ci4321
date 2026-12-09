@@ -20,6 +20,10 @@ export interface texturasJuego {
   glifosFuente: Record<string, GlifoUV>
   mira: WebGLTexture | null
   caparazonCamo: WebGLTexture | null
+  particulaBrasa: WebGLTexture
+  particulaHumo: WebGLTexture
+  particulaEscombro: WebGLTexture
+  particulaCeniza: WebGLTexture
 }
 
 // funcion auxiliar para subir imagen a la gpu
@@ -345,6 +349,60 @@ function crearTexturaCaparazonCamo(gl: WebGL2RenderingContext): WebGLTexture {
   return tex
 }
 
+// generador procedural de texturas radiales con canal alfa para particulas
+function crearTexturaParticulaRadial(
+  gl: WebGL2RenderingContext,
+  tipo: 'brasa' | 'humo' | 'escombro' | 'ceniza',
+  tam: number = 64
+): WebGLTexture {
+  const tex = gl.createTexture()!
+  const datos = new Uint8Array(tam * tam * 4)
+  const centro = (tam - 1) / 2
+
+  for (let y = 0; y < tam; y++) {
+    for (let x = 0; x < tam; x++) {
+      const dx = (x - centro) / centro
+      const dy = (y - centro) / centro
+      const dist = Math.sqrt(dx * dx + dy * dy)
+      const angulo = Math.atan2(dy, dx)
+      const idx = (y * tam + x) * 4
+
+      let alfa = 0
+      if (tipo === 'brasa') {
+        // nucleo brillante con halo suave exponencial
+        const falloff = Math.max(0, 1 - dist)
+        alfa = Math.pow(falloff, 2.2)
+      } else if (tipo === 'humo') {
+        // nube organica modulada con ondas suaves
+        const onda = 0.85 + 0.15 * Math.sin(angulo * 3 + dist * 4) * Math.cos(angulo * 2)
+        const falloff = Math.max(0, 1 - dist / onda)
+        alfa = falloff * falloff * (3 - 2 * falloff)
+      } else if (tipo === 'escombro') {
+        // poligono irregular rocoso con bordes nitidos
+        const radioRoca = 0.72 + 0.18 * Math.sin(angulo * 5 + 0.8) + 0.10 * Math.cos(angulo * 3)
+        alfa = dist <= radioRoca ? 1.0 : 0.0
+      } else {
+        // ceniza volcanica tipo copo suave
+        const falloff = Math.max(0, 1 - dist)
+        alfa = Math.pow(falloff, 1.5)
+      }
+
+      datos[idx] = 255
+      datos[idx + 1] = 255
+      datos[idx + 2] = 255
+      datos[idx + 3] = Math.round(Math.max(0, Math.min(1, alfa)) * 255)
+    }
+  }
+
+  gl.bindTexture(gl.TEXTURE_2D, tex)
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, tam, tam, 0, gl.RGBA, gl.UNSIGNED_BYTE, datos)
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
+  return tex
+}
+
 // funcion principal para cargar todas las texturas
 export async function cargarTexturas(gl: WebGL2RenderingContext): Promise<texturasJuego> {
   const suelo = await cargarUnaTextura(gl, '/texturas/perlin-noise.jpg', true)
@@ -358,6 +416,11 @@ export async function cargarTexturas(gl: WebGL2RenderingContext): Promise<textur
   const mira = crearTexturaMira(gl)
   const caparazonCamo = crearTexturaCaparazonCamo(gl)
 
+  const particulaBrasa = crearTexturaParticulaRadial(gl, 'brasa')
+  const particulaHumo = crearTexturaParticulaRadial(gl, 'humo')
+  const particulaEscombro = crearTexturaParticulaRadial(gl, 'escombro')
+  const particulaCeniza = crearTexturaParticulaRadial(gl, 'ceniza')
+
   return {
     suelo,
     marLava,
@@ -370,5 +433,9 @@ export async function cargarTexturas(gl: WebGL2RenderingContext): Promise<textur
     glifosFuente: atlasFuente.glifos,
     mira,
     caparazonCamo,
+    particulaBrasa,
+    particulaHumo,
+    particulaEscombro,
+    particulaCeniza,
   }
 }

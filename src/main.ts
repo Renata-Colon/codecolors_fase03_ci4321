@@ -1,10 +1,10 @@
-import { EstadoJuego, PuntaCanon } from './tipos'
+import { EstadoJuego, PuntaCanon, Particula } from './tipos'
 import { configurarCamara, MatricesCamara, modoCamara } from './camara'
 import { ManejadorEntrada } from './entrada'
 import { MotorFisico, CajaAABB } from './fisica'
 import { createFixedFunction } from './vendor/ff/ff'
 import { EscenaGrafica } from './escena'
-import { SistemaParticulas, PRESET_CENIZA_LAVA } from './particulas';
+import { SistemaParticulas, PRESET_CENIZA_LAVA } from './particulas'
 
 // contrato de la escena
 export interface EscenaJuego {
@@ -22,7 +22,7 @@ export interface EscenaJuego {
   cargarTexturas: () => Promise<void>
   alternarTrayectoria: () => void
   fijarTrayectoria: (activa: boolean) => void
-  fijarParticulas: (particulas: Particula[]) => void // (recuerda importar Particula de './tipos')
+  fijarParticulas: (particulas: Particula[]) => void
 }
 
 // orquestador principal del juego
@@ -38,13 +38,13 @@ export class OrquestadorJuego {
   private modoCamaraActual: modoCamara = 'tercera'
   private canvas: HTMLCanvasElement
   private sistemaParticulas = new SistemaParticulas(2000)
-  
+
   constructor(canvas: HTMLCanvasElement, escena: EscenaJuego) {
     this.canvas = canvas
     this.escena = escena
     this.entrada = new ManejadorEntrada()
     this.fisica = new MotorFisico()
-    
+
     // estado inicial con nuevas variables de movimiento
     this.estado = {
       desplazamientoX: 0, desplazamientoY: 0, desplazamientoZ: 0, velocidadCaidaY: 0, rotacionCuerpo: 0, rotacionTorreta: 0,
@@ -53,19 +53,26 @@ export class OrquestadorJuego {
       objetivos: this.escena.obtenerPosicionesObjetivos().map((t) => ({ ...t, vivo: true })),
     }
     this.entrada.vincularEstado(this.estado)
-    
-    this.actualizarCamara()
+
+    this.matrices = configurarCamara(
+      this.modoCamaraActual,
+      this.canvas.width / this.canvas.height,
+      [0, 0.35, 0],
+      0,
+      undefined,
+      0.016
+    )
   }
 
-  // recalcular matrices de camara en cada frame
-  private actualizarCamara(): void {
+  // recalcular matrices de camara en cada frame con transicion suave
+  private actualizarCamara(dt: number): void {
     const rotCuerpoRad = this.estado.rotacionCuerpo * (Math.PI / 180)
     const posTanque: [number, number, number] = [this.estado.desplazamientoX, 0.35 + this.estado.desplazamientoY, this.estado.desplazamientoZ]
     if (this.modoCamaraActual === 'primera') {
       const punta = this.escena.obtenerPuntaCanon()
-      this.matrices = configurarCamara('primera', this.canvas.width / this.canvas.height, posTanque, rotCuerpoRad, punta)
+      this.matrices = configurarCamara('primera', this.canvas.width / this.canvas.height, posTanque, rotCuerpoRad, punta, dt)
     } else {
-      this.matrices = configurarCamara(this.modoCamaraActual, this.canvas.width / this.canvas.height, posTanque, rotCuerpoRad)
+      this.matrices = configurarCamara(this.modoCamaraActual, this.canvas.width / this.canvas.height, posTanque, rotCuerpoRad, undefined, dt)
     }
   }
 
@@ -89,16 +96,16 @@ export class OrquestadorJuego {
     this.escena.fijarTransformacionProyectil(this.estado.proyectil.posicion, this.estado.proyectil.activo)
     this.escena.fijarTrayectoria(true)
   }
-  
+
   // bucle principal del juego
   private bucle(ahora: number): void {
     if (this.ultimoTiempo === null) this.ultimoTiempo = ahora
     const dt = Math.min((ahora - this.ultimoTiempo) / 1000.0, this.DT_MAXIMO)
     this.ultimoTiempo = ahora
-    
+
     // fase uno procesar entradas
     this.entrada.procesarEntrada(dt)
-    
+
     // cambiar camara con tecla c
     if (this.entrada.cambioCamaraSolicitado) {
       if (this.modoCamaraActual === 'tercera') this.modoCamaraActual = 'cenital'
@@ -106,7 +113,7 @@ export class OrquestadorJuego {
       else this.modoCamaraActual = 'tercera'
       this.entrada.cambioCamaraSolicitado = false
     }
-    
+
     if (this.entrada.alternarTrayectoriaSolicitado) {
       this.escena.alternarTrayectoria()
       this.entrada.alternarTrayectoriaSolicitado = false
@@ -117,23 +124,23 @@ export class OrquestadorJuego {
       this.escena.alternarAspectoCaparazon()
       this.entrada.cambioColorSolicitado = false
     }
-    
+
     if (this.entrada.reinicioSolicitado) { this.reiniciar(); this.entrada.reinicioSolicitado = false }
     if (this.entrada.disparoSolicitado) {
-      const punta = this.escena.obtenerPuntaCanon() 
+      const punta = this.escena.obtenerPuntaCanon()
       this.fisica.lanzar(this.estado, punta.posicion, punta.adelante)
       this.entrada.disparoSolicitado = false
     }
-    
+
     // fase dos actualizar fisica
     this.escena.actualizarEsferaLibre(dt)
     const cajasEsferas = this.escena.obtenerCajasEsferasLibres()
     this.fisica.actualizar(this.estado, dt, cajasEsferas)
-    
-    // Emitir cenizas continuamente desde el nivel del mar de lava (Y = -1.2)
-   this.sistemaParticulas.emitir(PRESET_CENIZA_LAVA, [0, -1.1, 0], [0, 1, 0])
-   this.sistemaParticulas.actualizar(dt)
-    
+
+    // emitir cenizas continuamente desde el nivel del mar de lava
+    this.sistemaParticulas.emitir(PRESET_CENIZA_LAVA, [0, -1.1, 0], [0, 1, 0])
+    this.sistemaParticulas.actualizar(dt)
+
     if (this.estado.desplazamientoY <= -5) {
       this.reiniciar()
     }
@@ -143,15 +150,15 @@ export class OrquestadorJuego {
       this.reiniciandoPendiente = true
       setTimeout(() => { this.reiniciar() }, 1000)
     }
-    
+
     // sincronizar estado con la escena
     this.escena.actualizarObjetivos(this.estado.objetivos)
     this.escena.fijarTransformacionTanque(this.estado.desplazamientoX, this.estado.desplazamientoY, this.estado.desplazamientoZ, this.estado.rotacionCuerpo, this.estado.rotacionTorreta, this.estado.inclinacionCanon)
     this.escena.fijarIndicadorFuerza(this.estado.nivelFuerza)
     this.escena.fijarDatosHUD(this.estado.puntaje, this.modoCamaraActual)
     this.escena.fijarTransformacionProyectil(this.estado.proyectil.posicion, this.estado.proyectil.activo)
-    this.actualizarCamara()
-    
+    this.actualizarCamara(dt)
+
     this.escena.fijarParticulas(this.sistemaParticulas.pool)
     // fase tres renderizar
     this.escena.renderizar(this.matrices.vista as Float32Array, this.matrices.proyeccion as Float32Array)

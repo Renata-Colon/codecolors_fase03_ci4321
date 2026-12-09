@@ -1,92 +1,91 @@
-import { mat4 } from 'gl-matrix'
+import { mat4, vec3 } from 'gl-matrix'
+import { PuntaCanon } from './tipos'
+import { easeOutCubic, interpolarVec3 } from './interpolacion'
 
-// configuracion de camaras 
-export type modoCamara = 'tercera' | 'cenital' | 'primera' | 'ui'
+export type modoCamara = 'tercera' | 'cenital' | 'primera'
 
 export interface MatricesCamara {
   vista: mat4
   proyeccion: mat4
 }
 
+// estado persistente para transicion suave y agil entre modos de camara
+let modoAnterior: modoCamara | null = null
+let tiempoTransicion = 1.0
+const DURACION_TRANSICION = 0.22 // segundos: respuesta inmediata sin sensacion de lag
+const eyeActual = vec3.fromValues(0, 8.5, 18.5)
+const targetActual = vec3.fromValues(0, 1.0, -2.0)
+const eyeOrigen = vec3.create()
+const targetOrigen = vec3.create()
+
 export function configurarCamara(
-  modo: modoCamara, 
-  relacionAspecto: number, 
-  posTanque: [number, number, number] = [0, 0, 0],
-  rotacionCuerpoRad: number = 0,
-  puntaCanon?: { posicion: [number, number, number], adelante: [number, number, number] },
-  escalaTanque: number = 1.18
+  modo: modoCamara,
+  aspecto: number,
+  posTanque: [number, number, number],
+  rotCuerpoRad: number,
+  puntaCanon?: PuntaCanon,
+  dt: number = 0.016
 ): MatricesCamara {
-  
-  let vista = mat4.create()
-  let proyeccion = mat4.create()
+  const vista = mat4.create()
+  const proyeccion = mat4.create()
+  mat4.perspective(proyeccion, (50 * Math.PI) / 180, aspecto, 0.1, 300.0)
 
-  // camara ortografica para la interfaz
-  if (modo === 'ui') {
-    const ancho = 1920 
-    const alto = 1080
-    proyeccion = mat4.ortho(mat4.create(), 0, ancho, alto, 0, -1, 1)
-    vista = mat4.create() 
-
-  // primera persona tipo conductor 
-  } else if (modo === 'primera') {
-    proyeccion = mat4.perspective(mat4.create(), Math.PI / 4, relacionAspecto, 0.1, 200.0)
-    if (puntaCanon) {
-      const offsetAdelante = 0.6
-      const offsetArriba = 0.25
-
-      const ojo: [number, number, number] = [
-        puntaCanon.posicion[0] + puntaCanon.adelante[0] * offsetAdelante,
-        puntaCanon.posicion[1] + puntaCanon.adelante[1] * offsetAdelante + offsetArriba,
-        puntaCanon.posicion[2] + puntaCanon.adelante[2] * offsetAdelante
-      ]
-
-      const distanciaMira = 30
-      const mira: [number, number, number] = [
-        ojo[0] + puntaCanon.adelante[0] * distanciaMira,
-        ojo[1] + puntaCanon.adelante[1] * distanciaMira,
-        ojo[2] + puntaCanon.adelante[2] * distanciaMira
-      ]
-
-      vista = mat4.lookAt(mat4.create(), ojo, mira, [0, 1, 0])
-   } else {
-      // respaldo por si no se pasa puntaCanon
-      const alturaOjo = posTanque[1] + 2.25 * escalaTanque
-      const retrocesoOjo = 0.2 * escalaTanque
-      const ojo: [number, number, number] = [
-        posTanque[0] + Math.sin(rotacionCuerpoRad) * retrocesoOjo,
-        alturaOjo,
-        posTanque[2] + Math.cos(rotacionCuerpoRad) * retrocesoOjo
-      ]
-      const distanciaMira = 30
-      const mira: [number, number, number] = [
-        ojo[0] - Math.sin(rotacionCuerpoRad) * distanciaMira,
-        ojo[1] - 0.5,
-        ojo[2] - Math.cos(rotacionCuerpoRad) * distanciaMira
-      ]
-      vista = mat4.lookAt(mat4.create(), ojo, mira, [0, 1, 0])
+  // detectar cambio de modo para disparar curva easeOutCubic
+  if (modoAnterior !== modo) {
+    if (modoAnterior !== null) {
+      vec3.copy(eyeOrigen, eyeActual)
+      vec3.copy(targetOrigen, targetActual)
+      tiempoTransicion = 0.0
     }
-   
-  // camaras en perspectiva estandar
-  } else {
-    proyeccion = mat4.perspective(mat4.create(), Math.PI / 4, relacionAspecto, 0.1, 200.0)
-
-    // tercera persona atras y arriba
-    if (modo === 'tercera') {
-      const distancia = 18
-      const altura = 14
-      const ojo: [number, number, number] = [
-        posTanque[0] + Math.sin(rotacionCuerpoRad) * distancia,
-        posTanque[1] + altura,
-        posTanque[2] + Math.cos(rotacionCuerpoRad) * distancia
-      ]
-      const mira: [number, number, number] = [posTanque[0], posTanque[1] + 3, posTanque[2]]
-      vista = mat4.lookAt(mat4.create(), ojo, mira, [0, 1, 0])
-      
-    // vista cenital desde muy arriba
-    } else {
-      vista = mat4.lookAt(mat4.create(), [posTanque[0], 35, posTanque[2] + 0.01], posTanque, [0, 0, -1])
-    }
+    modoAnterior = modo
   }
 
+  const eyeDestino = vec3.create()
+  const targetDestino = vec3.create()
+
+  if (modo === 'cenital') {
+    vec3.set(eyeDestino, posTanque[0], 34, posTanque[2] + 0.01)
+    vec3.set(targetDestino, posTanque[0], posTanque[1], posTanque[2])
+  } else if (modo === 'primera' && puntaCanon) {
+    vec3.set(
+      eyeDestino,
+      puntaCanon.posicion[0] - puntaCanon.adelante[0] * 0.4,
+      puntaCanon.posicion[1] + 0.35,
+      puntaCanon.posicion[2] - puntaCanon.adelante[2] * 0.4
+    )
+    vec3.set(
+      targetDestino,
+      puntaCanon.posicion[0] + puntaCanon.adelante[0] * 10,
+      puntaCanon.posicion[1] + puntaCanon.adelante[1] * 10,
+      puntaCanon.posicion[2] + puntaCanon.adelante[2] * 10
+    )
+  } else {
+    // tercera persona con vista panoramica amplia de la arena
+    const dist = 18.5
+    const alto = 8.5
+    vec3.set(
+      eyeDestino,
+      posTanque[0] + Math.sin(rotCuerpoRad) * dist,
+      posTanque[1] + alto,
+      posTanque[2] + Math.cos(rotCuerpoRad) * dist
+    )
+    vec3.set(
+      targetDestino,
+      posTanque[0] - Math.sin(rotCuerpoRad) * 2.5,
+      posTanque[1] + 1.2,
+      posTanque[2] - Math.cos(rotCuerpoRad) * 2.5
+    )
+  }
+
+  if (tiempoTransicion < 1.0) {
+    tiempoTransicion = Math.min(1.0, tiempoTransicion + dt / DURACION_TRANSICION)
+    interpolarVec3(eyeActual, eyeOrigen, eyeDestino, tiempoTransicion, easeOutCubic)
+    interpolarVec3(targetActual, targetOrigen, targetDestino, tiempoTransicion, easeOutCubic)
+  } else {
+    vec3.copy(eyeActual, eyeDestino)
+    vec3.copy(targetActual, targetDestino)
+  }
+
+  mat4.lookAt(vista, eyeActual, targetActual, [0, 1, 0])
   return { vista, proyeccion }
 }

@@ -1,15 +1,17 @@
 import { EscenaJuego } from './main'
-import { configurarCamara, modoCamara } from './camara'
+import { modoCamara } from './camara'
 import { PuntaCanon, Particula } from './tipos'
 import * as geo from './geometria'
 import { CajaAABB } from './fisica'
 import { cargarTexturas, texturasJuego } from './texturas'
+import { RenderizadorParticulas } from './particulasRender'
 import { mat3, mat4, vec4 } from 'gl-matrix'
 
 export class EscenaGrafica implements EscenaJuego {
   private gl: WebGL2RenderingContext
   private ff: any
   private texturas: texturasJuego | null = null
+  private renderParticulas: RenderizadorParticulas
 
   private vaoSuelo: WebGLVertexArrayObject | null = null
   private particulas: Particula[] = []
@@ -135,6 +137,7 @@ export class EscenaGrafica implements EscenaJuego {
   constructor(gl: WebGL2RenderingContext, ff: any) {
     this.gl = gl
     this.ff = ff
+    this.renderParticulas = new RenderizadorParticulas(gl, ff)
     this.inicializarGeometria()
   }
 
@@ -746,41 +749,36 @@ export class EscenaGrafica implements EscenaJuego {
     // antorchas billboard
     this.dibujarAntorchas(matrizVista)
 
-    // renderizado temporal de particulas sin textura
-    this.ff.disable('lighting')
-    this.gl.disable(this.gl.CULL_FACE)
-    this.sinTextura()
-    this.gl.bindVertexArray(this.vaoCuadro)
-
-    const modelParticula = mat4.create()
-    for (const p of this.particulas) {
-      if (!p.activa) continue
-
-      const t = p.vidaActual / p.vidaMaxima
-      const tamano = p.tamanoInicial + (p.tamanoFinal - p.tamanoInicial) * t
-
-      mat4.identity(modelParticula)
-      mat4.translate(modelParticula, modelParticula, p.posicion)
-
-      modelParticula[0] = matrizVista[0] * tamano
-      modelParticula[1] = matrizVista[4] * tamano
-      modelParticula[2] = matrizVista[8] * tamano
-      modelParticula[4] = matrizVista[1] * tamano
-      modelParticula[5] = matrizVista[5] * tamano
-      modelParticula[6] = matrizVista[9] * tamano
-      modelParticula[8] = matrizVista[2] * tamano
-      modelParticula[9] = matrizVista[6] * tamano
-      modelParticula[10] = matrizVista[10] * tamano
-
-      this.fijarModelo(modelParticula)
-      this.ff.setColor([1.0, 0.45, 0.1])
-      this.ff.drawElements(this.gl.TRIANGLES, this.numIndicesCuadro, this.gl.UNSIGNED_SHORT, 0)
-    }
-
-    this.gl.enable(this.gl.CULL_FACE)
-    this.ff.enable('lighting')
+    // sistema de particulas con billboards esfericos, blending e interpolaciones
+    this.renderParticulas.renderizar(
+      this.particulas,
+      matrizVista,
+      this.vaoCuadro,
+      this.numIndicesCuadro,
+      this.texturas
+    )
 
     this.dibujarInterfaz2D()
+  }
+
+  // calcula el ancho exacto en pixeles de una cadena segun los glifos cargados
+  private medirTexto(texto: string, altoLetra: number): number {
+    if (!this.texturas?.glifosFuente) return texto.length * altoLetra * 0.6
+    let anchoTotal = 0
+    const espacio = altoLetra * 0.45
+    const tracking = altoLetra * 0.12
+
+    for (let i = 0; i < texto.length; i++) {
+      const ch = texto[i]
+      if (ch === ' ') {
+        anchoTotal += espacio
+        continue
+      }
+      const glifo = this.texturas.glifosFuente[ch]
+      const anchoLetra = glifo ? altoLetra * glifo.aspecto : espacio
+      anchoTotal += anchoLetra + (i < texto.length - 1 ? tracking : 0)
+    }
+    return anchoTotal
   }
 
   // dibuja texto usando las cajas detectadas en boldpixels white
@@ -821,15 +819,15 @@ export class EscenaGrafica implements EscenaJuego {
       const anchoLetra = altoLetra * glifo.aspecto
 
       const uvs = new Float32Array([
-        glifo.u0, glifo.vTop,   glifo.u1, glifo.vTop,   glifo.u1, glifo.vBot,
-        glifo.u0, glifo.vTop,   glifo.u1, glifo.vBot,   glifo.u0, glifo.vBot,
+        glifo.u0, glifo.vBot,   glifo.u1, glifo.vBot,   glifo.u1, glifo.vTop,
+        glifo.u0, glifo.vBot,   glifo.u1, glifo.vTop,   glifo.u0, glifo.vTop,
       ])
 
       this.gl.bindBuffer(this.gl.ARRAY_BUFFER, this.uvBufferCaracter)
       this.gl.bufferSubData(this.gl.ARRAY_BUFFER, 0, uvs)
 
       mat4.identity(this.modelUI)
-      mat4.translate(this.modelUI, this.modelUI, [cursorX + anchoLetra / 2, yInicio + altoLetra / 2, 0])
+      mat4.translate(this.modelUI, this.modelUI, [cursorX + anchoLetra * 0.5, yInicio + altoLetra * 0.5, 0])
       mat4.scale(this.modelUI, this.modelUI, [anchoLetra, altoLetra, 1])
       this.fijarModelo(this.modelUI)
       this.ff.drawElements(this.gl.TRIANGLES, 6, this.gl.UNSIGNED_SHORT, 0)
@@ -838,77 +836,105 @@ export class EscenaGrafica implements EscenaJuego {
     }
 
     this.sinTextura()
-    this.gl.disable(this.gl.BLEND)
   }
 
+  // interfaz 2d hud superior e inferior
   private dibujarInterfaz2D(): void {
+    const w = this.gl.canvas.width
+    const h = this.gl.canvas.height
+
     this.ff.disable('lighting')
     this.gl.disable(this.gl.DEPTH_TEST)
     this.gl.disable(this.gl.CULL_FACE)
+
+    const proj2D = mat4.create()
+    mat4.ortho(proj2D, 0, w, 0, h, -1, 1)
+    this.ff.setProjectionMatrix(proj2D)
+    this.ff.setViewMatrix(mat4.create())
+
+    // barra superior de fuerza
+    const margenX = 28
+    const margenSup = 24
+    const altoEtiqueta = 22
+    const yTextoFuerza = h - margenSup - altoEtiqueta
+
+    this.dibujarTexto('FUERZA', margenX, yTextoFuerza, altoEtiqueta, [1.0, 0.9, 0.55])
+
+    const anchoCaja = 44
+    const altoCaja = 20
+    const sepCajas = 8
+    const inicioCajasX = margenX + 128
+    const centroCajasY = yTextoFuerza + altoEtiqueta * 0.5
+
     this.sinTextura()
-    
-    const camaraUI = configurarCamara('ui', 1)
-    this.ff.setProjectionMatrix(camaraUI.proyeccion as Float32Array)
-    this.ff.setViewMatrix(camaraUI.vista as Float32Array)
-    
-    // indicadores de fuerza arriba a la izquierda
-    const tamano = 60
-    const separacion = 10
-    const margenIzquierdo = 40
-    const margenSuperior = 40
-    for (let i = 0; i < 3; i++) {
-      const x = margenIzquierdo + i * (tamano + separacion)
-      const y = margenSuperior
+    this.gl.bindVertexArray(this.vaoCuadro)
+
+    for (let i = 1; i <= 3; i++) {
+      const activo = i <= this.nivelFuerzaActual
+      const posX = inicioCajasX + (i - 1) * (anchoCaja + sepCajas) + anchoCaja * 0.5
+
       mat4.identity(this.modelUI)
-      mat4.translate(this.modelUI, this.modelUI, [x + tamano/2, y + tamano/2, 0])
-      mat4.scale(this.modelUI, this.modelUI, [tamano, tamano, 1])
+      mat4.translate(this.modelUI, this.modelUI, [posX, centroCajasY, 0])
+      mat4.scale(this.modelUI, this.modelUI, [anchoCaja + 4, altoCaja + 4, 1])
       this.fijarModelo(this.modelUI)
-      if (i < this.nivelFuerzaActual) this.ff.setColor([0.2, 0.6, 1.0])
-      else this.ff.setColor([0.15, 0.15, 0.2])
-      this.gl.bindVertexArray(this.vaoCuadro)
+      this.ff.setColor([0.08, 0.08, 0.08])
+      this.ff.drawElements(this.gl.TRIANGLES, this.numIndicesCuadro, this.gl.UNSIGNED_SHORT, 0)
+
+      mat4.identity(this.modelUI)
+      mat4.translate(this.modelUI, this.modelUI, [posX, centroCajasY, 0])
+      mat4.scale(this.modelUI, this.modelUI, [anchoCaja, altoCaja, 1])
+      this.fijarModelo(this.modelUI)
+
+      if (activo) {
+        if (this.nivelFuerzaActual === 1) this.ff.setColor([0.2, 0.9, 0.3])
+        else if (this.nivelFuerzaActual === 2) this.ff.setColor([1.0, 0.85, 0.1])
+        else this.ff.setColor([1.0, 0.25, 0.2])
+      } else {
+        this.ff.setColor([0.22, 0.22, 0.22])
+      }
+
       this.ff.drawElements(this.gl.TRIANGLES, this.numIndicesCuadro, this.gl.UNSIGNED_SHORT, 0)
     }
 
-    // mira crosshair en el centro de la pantalla solo en camara primera persona
+    // puntaje superior derecho alineado con ancho exacto
+    const textoPuntaje = `PUNTOS: ${this.puntajeActual}`
+    const altoPuntaje = 24
+    const anchoPuntaje = this.medirTexto(textoPuntaje, altoPuntaje)
+    this.dibujarTexto(textoPuntaje, w - margenX - anchoPuntaje, h - margenSup - altoPuntaje, altoPuntaje, [1, 1, 1])
+
+    // indicador de camara abajo a la izquierda
+    const nombreCamara =
+      this.camaraActual === 'tercera' ? '3RA PERSONA' :
+      this.camaraActual === 'cenital' ? 'CENITAL' : '1RA PERSONA'
+    this.dibujarTexto(`CAMARA: ${nombreCamara}`, margenX, 24, 18, [0.75, 0.9, 1.0])
+
+    // leyenda de controles abajo a la derecha alineada con ancho exacto
+    const textoControles = 'WASD MOVER  FLECHAS CANON  123/F FUERZA  C CAM  V SKIN  T TRAY  R REINICIO  SPACE DISPARO'
+    const altoControles = 13
+    const anchoControles = this.medirTexto(textoControles, altoControles)
+    this.dibujarTexto(textoControles, w - margenX - anchoControles, 24, altoControles, [0.85, 0.85, 0.85])
+
+    // mira central en primera persona
     if (this.camaraActual === 'primera' && this.texturas?.mira) {
-      const tamanoMira = 45
       this.gl.enable(this.gl.BLEND)
       this.gl.blendFunc(this.gl.SRC_ALPHA, this.gl.ONE_MINUS_SRC_ALPHA)
       this.ff.enable('texture2D')
       this.gl.activeTexture(this.gl.TEXTURE0)
       this.gl.bindTexture(this.gl.TEXTURE_2D, this.texturas.mira)
-      this.ff.setColor([1.0, 1.0, 1.0])
+      this.ff.setColor([1, 1, 1])
 
       mat4.identity(this.modelUI)
-      mat4.translate(this.modelUI, this.modelUI, [1920 / 2, 1080 / 2, 0])
-      mat4.scale(this.modelUI, this.modelUI, [tamanoMira, tamanoMira, 1])
+      mat4.translate(this.modelUI, this.modelUI, [w * 0.5, h * 0.5, 0])
+      mat4.scale(this.modelUI, this.modelUI, [30, 30, 1])
       this.fijarModelo(this.modelUI)
 
       this.gl.bindVertexArray(this.vaoCuadro)
       this.ff.drawElements(this.gl.TRIANGLES, this.numIndicesCuadro, this.gl.UNSIGNED_SHORT, 0)
-
       this.sinTextura()
-      this.gl.disable(this.gl.BLEND)
     }
 
-    // texto en pantalla usando el atlas de fuente para puntaje y camara actual
-    const nombresCamara: Record<modoCamara, string> = {
-      tercera: 'TERCERA',
-      cenital: 'CENITAL',
-      primera: 'PRIMERA',
-      ui: 'UI'
-    }
-
-    const textoPuntaje = `PUNTAJE: ${this.puntajeActual}`
-    const textoCamara = `CAMARA: ${nombresCamara[this.camaraActual]}`
-
-    this.dibujarTexto(textoPuntaje, 43, 128, 34, [0.0, 0.0, 0.0])
-    this.dibujarTexto(textoPuntaje, 40, 125, 34, [1.0, 0.85, 0.2])
-
-    this.dibujarTexto(textoCamara, 43, 178, 30, [0.0, 0.0, 0.0])
-    this.dibujarTexto(textoCamara, 40, 175, 30, [1.0, 1.0, 1.0])
-    
-    this.gl.enable(this.gl.CULL_FACE)
+    this.gl.disable(this.gl.BLEND)
     this.gl.enable(this.gl.DEPTH_TEST)
+    this.gl.enable(this.gl.CULL_FACE)
   }
 }
