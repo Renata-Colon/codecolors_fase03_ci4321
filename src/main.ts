@@ -1,0 +1,198 @@
+import { EstadoJuego, PuntaCanon } from './tipos'
+import { configurarCamara, MatricesCamara, modoCamara } from './camara'
+import { ManejadorEntrada } from './entrada'
+import { MotorFisico, CajaAABB } from './fisica'
+import { createFixedFunction } from './vendor/ff/ff'
+import { EscenaGrafica } from './escena'
+
+// contrato de la escena
+export interface EscenaJuego {
+  obtenerPuntaCanon: () => PuntaCanon
+  fijarTransformacionTanque: (x: number, y: number, z: number, rotacionCuerpo: number, rotacionTorreta: number, inclinacion: number) => void
+  fijarIndicadorFuerza: (nivel: 1 | 2 | 3) => void
+  fijarDatosHUD: (puntaje: number, camara: modoCamara) => void
+  alternarAspectoCaparazon: () => void
+  fijarTransformacionProyectil: (posicion: [number, number, number], activo: boolean) => void
+  obtenerPosicionesObjetivos: () => { id: number, posicion: [number, number, number], radio: number }[]
+  actualizarObjetivos: (objetivos: any[]) => void
+  actualizarEsferaLibre: (dt: number) => void
+  obtenerCajasEsferasLibres: () => CajaAABB[]
+  renderizar: (matrizVista: Float32Array, matrizProyeccion: Float32Array) => void
+  cargarTexturas: () => Promise<void>
+  alternarTrayectoria: () => void
+  fijarTrayectoria: (activa: boolean) => void
+}
+
+// orquestador principal del juego
+export class OrquestadorJuego {
+  public estado: EstadoJuego
+  private matrices: MatricesCamara
+  private entrada: ManejadorEntrada
+  private fisica: MotorFisico
+  private escena: EscenaJuego
+  private ultimoTiempo: number | null = null
+  private readonly DT_MAXIMO = 0.1
+  private reiniciandoPendiente = false
+  private modoCamaraActual: modoCamara = 'tercera'
+  private canvas: HTMLCanvasElement
+
+  constructor(canvas: HTMLCanvasElement, escena: EscenaJuego) {
+    this.canvas = canvas
+    this.escena = escena
+    this.entrada = new ManejadorEntrada()
+    this.fisica = new MotorFisico()
+    
+    // estado inicial con nuevas variables de movimiento
+    this.estado = {
+      desplazamientoX: 0, desplazamientoY: 0, desplazamientoZ: 0, velocidadCaidaY: 0, rotacionCuerpo: 0, rotacionTorreta: 0,
+      inclinacionCanon: 30, nivelFuerza: 1, puntaje: 0,
+      proyectil: { activo: false, posicion: [0, 0, 0], velocidad: [0, 0, 0], radio: 0.25 },
+      objetivos: this.escena.obtenerPosicionesObjetivos().map((t) => ({ ...t, vivo: true })),
+    }
+    this.entrada.vincularEstado(this.estado)
+    
+    this.actualizarCamara()
+  }
+
+  // recalcular matrices de camara en cada frame
+  private actualizarCamara(): void {
+    const rotCuerpoRad = this.estado.rotacionCuerpo * (Math.PI / 180)
+    const posTanque: [number, number, number] = [this.estado.desplazamientoX, 0.35 + this.estado.desplazamientoY, this.estado.desplazamientoZ]
+    if (this.modoCamaraActual === 'primera') {
+      const punta = this.escena.obtenerPuntaCanon()
+      this.matrices = configurarCamara('primera', this.canvas.width / this.canvas.height, posTanque, rotCuerpoRad, punta)
+    } else {
+      this.matrices = configurarCamara(this.modoCamaraActual, this.canvas.width / this.canvas.height, posTanque, rotCuerpoRad)
+    }
+  }
+
+  public iniciar(): void { requestAnimationFrame(this.bucle.bind(this)) }
+
+  public reiniciar(): void {
+    this.reiniciandoPendiente = false
+    this.estado.desplazamientoX = 0
+    this.estado.desplazamientoY = 0
+    this.estado.desplazamientoZ = 0
+    this.estado.velocidadCaidaY = 0
+    this.estado.rotacionCuerpo = 0
+    this.estado.rotacionTorreta = 0
+    this.estado.inclinacionCanon = 30; this.estado.nivelFuerza = 1; this.estado.puntaje = 0
+    this.estado.proyectil = { activo: false, posicion: [0, 0, 0], velocidad: [0, 0, 0], radio: 0.25 }
+    this.estado.objetivos = this.escena.obtenerPosicionesObjetivos().map((t) => ({ ...t, vivo: true }))
+    this.escena.actualizarObjetivos(this.estado.objetivos)
+    this.escena.fijarTransformacionTanque(this.estado.desplazamientoX, this.estado.desplazamientoY, this.estado.desplazamientoZ, this.estado.rotacionCuerpo, this.estado.rotacionTorreta, this.estado.inclinacionCanon)
+    this.escena.fijarIndicadorFuerza(this.estado.nivelFuerza)
+    this.escena.fijarDatosHUD(this.estado.puntaje, this.modoCamaraActual)
+    this.escena.fijarTransformacionProyectil(this.estado.proyectil.posicion, this.estado.proyectil.activo)
+    this.escena.fijarTrayectoria(true)
+  }
+  
+  // bucle principal del juego
+  private bucle(ahora: number): void {
+    if (this.ultimoTiempo === null) this.ultimoTiempo = ahora
+    const dt = Math.min((ahora - this.ultimoTiempo) / 1000.0, this.DT_MAXIMO)
+    this.ultimoTiempo = ahora
+    
+    // fase uno procesar entradas
+    this.entrada.procesarEntrada(dt)
+    
+    // cambiar camara con tecla c
+    if (this.entrada.cambioCamaraSolicitado) {
+      if (this.modoCamaraActual === 'tercera') this.modoCamaraActual = 'cenital'
+      else if (this.modoCamaraActual === 'cenital') this.modoCamaraActual = 'primera'
+      else this.modoCamaraActual = 'tercera'
+      this.entrada.cambioCamaraSolicitado = false
+    }
+    
+    if (this.entrada.alternarTrayectoriaSolicitado) {
+      this.escena.alternarTrayectoria()
+      this.entrada.alternarTrayectoriaSolicitado = false
+    }
+
+    // cambiar textura/color del caparazon con tecla v
+    if (this.entrada.cambioColorSolicitado) {
+      this.escena.alternarAspectoCaparazon()
+      this.entrada.cambioColorSolicitado = false
+    }
+    
+    if (this.entrada.reinicioSolicitado) { this.reiniciar(); this.entrada.reinicioSolicitado = false }
+    if (this.entrada.disparoSolicitado) {
+      const punta = this.escena.obtenerPuntaCanon() 
+      this.fisica.lanzar(this.estado, punta.posicion, punta.adelante)
+      this.entrada.disparoSolicitado = false
+    }
+    
+    // fase dos actualizar fisica
+    this.escena.actualizarEsferaLibre(dt)
+    const cajasEsferas = this.escena.obtenerCajasEsferasLibres()
+    this.fisica.actualizar(this.estado, dt, cajasEsferas)
+    
+    if (this.estado.desplazamientoY <= -5) {
+      this.reiniciar()
+    }
+
+    const todosDestruidos = this.estado.objetivos.every((obj) => !obj.vivo)
+    if (todosDestruidos && !this.reiniciandoPendiente) {
+      this.reiniciandoPendiente = true
+      setTimeout(() => { this.reiniciar() }, 1000)
+    }
+    
+    // sincronizar estado con la escena
+    this.escena.actualizarObjetivos(this.estado.objetivos)
+    this.escena.fijarTransformacionTanque(this.estado.desplazamientoX, this.estado.desplazamientoY, this.estado.desplazamientoZ, this.estado.rotacionCuerpo, this.estado.rotacionTorreta, this.estado.inclinacionCanon)
+    this.escena.fijarIndicadorFuerza(this.estado.nivelFuerza)
+    this.escena.fijarDatosHUD(this.estado.puntaje, this.modoCamaraActual)
+    this.escena.fijarTransformacionProyectil(this.estado.proyectil.posicion, this.estado.proyectil.activo)
+    this.actualizarCamara()
+    
+    // fase tres renderizar
+    this.escena.renderizar(this.matrices.vista as Float32Array, this.matrices.proyeccion as Float32Array)
+    requestAnimationFrame(this.bucle.bind(this))
+  }
+}
+
+// inicializacion al cargar el dom
+window.addEventListener('DOMContentLoaded', async () => {
+  const canvas = document.getElementById('game-canvas') as HTMLCanvasElement
+  canvas.width = window.innerWidth
+  canvas.height = window.innerHeight
+  const gl = canvas.getContext('webgl2')
+  if (!gl) { alert('tu navegador no soporta webgl2'); return }
+  const ff = createFixedFunction(gl)
+
+  // configuracion inicial de iluminacion y material
+  ff.enable('lighting')
+  ff.enable('colorMaterial')
+  ff.setGlobalAmbient([0.32, 0.26, 0.24, 1.0])
+
+  // luz principal direccional desde arriba y al frente
+  ff.enableLight(0)
+  ff.setLight(0, {
+    position: [0.45, 0.85, 0.55, 0.0],
+    ambient: [0.25, 0.22, 0.22, 1.0],
+    diffuse: [1.0, 0.94, 0.88, 1.0],
+    specular: [0.9, 0.85, 0.8, 1.0]
+  })
+
+  // luz secundaria calida desde abajo simulando el resplandor de la lava
+  ff.enableLight(1)
+  ff.setLight(1, {
+    position: [0.0, -1.0, 0.0, 0.0],
+    ambient: [0.05, 0.01, 0.0, 1.0],
+    diffuse: [0.45, 0.16, 0.04, 1.0],
+    specular: [0.2, 0.08, 0.02, 1.0]
+  })
+
+  ff.setMaterial({
+    ambient: [0.25, 0.25, 0.25, 1.0],
+    diffuse: [0.85, 0.85, 0.85, 1.0],
+    specular: [0.35, 0.35, 0.35, 1.0],
+    shininess: 24
+  })
+
+  const escena = new EscenaGrafica(gl, ff)
+  await escena.cargarTexturas()
+  const juego = new OrquestadorJuego(canvas, escena)
+  ;(window as any).juego = juego
+  juego.iniciar()
+})
