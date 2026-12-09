@@ -27,11 +27,10 @@ export function configurarCamara(
     proyeccion = mat4.ortho(mat4.create(), 0, ancho, alto, 0, -1, 1)
     vista = mat4.create() 
 
-  // primera persona tipo conductor (ajustada a la escala del tanque y libre de la pua superior)
+  // primera persona tipo conductor 
   } else if (modo === 'primera') {
     proyeccion = mat4.perspective(mat4.create(), Math.PI / 4, relacionAspecto, 0.1, 200.0)
     if (puntaCanon) {
-      // un ligero desplazamiento hacia adelante y arriba evita que el proyectil en reposo o el borde del canon tapen la vista
       const offsetAdelante = 0.6
       const offsetArriba = 0.25
 

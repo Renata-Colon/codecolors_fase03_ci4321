@@ -52,7 +52,23 @@ El código está organizado dentro de la carpeta `src/`, separando claramente la
 - **`style.css`**: los estilos básicos para el contenedor del canvas y la interfaz.
 - **`vendor/ff/`**: librería *FixedFunction* (proporcionada por el profe). 
 
-## Recursos usados
+## Recursos usados y bibliografía 
+### Recursos gráficos
 Usamos los recursos ofrecidos por https://itch.io/game-assets/free/tag-textures, específicamente:
 1. https://juliovii.itch.io/stylized-stone-wood
 
+Por el uso de las demás imágenes utilizadas en la escena (cielo de galaxia gris, suelo de roca volcánica y textura del mar de lava), agradecemos a sus respectivos autores y creadores.
+
+### Apoyo bibliográfico
+Como apoyo bibliográfico y referencia técnica para el desarrollo de las mecánicas de iluminación, normales, texturas y cámaras en WebGL2, resultaron de gran utilidad e interés los siguientes enlaces:
+
+1. **WebGL2 Fundamentals — Texturas 2D (`TEXTURE_2D`)**: [https://webgl2fundamentals.org/webgl/lessons/webgl-3d-textures.html](https://webgl2fundamentals.org/webgl/lessons/webgl-3d-textures.html)
+2. **WebGL2 Fundamentals — Iluminación Direccional y Normales**: [https://webgl2fundamentals.org/webgl/lessons/webgl-3d-lighting-directional.html](https://webgl2fundamentals.org/webgl/lessons/webgl-3d-lighting-directional.html)
+3. **WebGL2 Fundamentals — Cámaras (`lookAt`)**: [https://webgl2fundamentals.org/webgl/lessons/webgl-3d-camera.html](https://webgl2fundamentals.org/webgl/lessons/webgl-3d-camera.html)
+4. **WebGL2 Fundamentals — Renderizado de Texto con Glifos (*Bitmap Font*)**: [https://webgl2fundamentals.org/webgl/lessons/webgl-text-glyphs.html](https://webgl2fundamentals.org/webgl/lessons/webgl-text-glyphs.html)
+5. **LearnOpenGL — Iluminación Básica y Materiales**: [https://learnopengl.com/Lighting/Basic-Lighting](https://learnopengl.com/Lighting/Basic-Lighting)
+6. **glMatrix — Documentación de `mat3.normalFromMat4` y `mat4`**: [https://glmatrix.net/docs/module-mat3.html](https://glmatrix.net/docs/module-mat3.html)
+7. **Computer Graphics Stack Exchange — Matriz Normal (Transpuesta Inversa)**: [https://computergraphics.stackexchange.com/questions/1502/why-is-the-transposed-inverse-of-the-model-view-matrix-used-to-transform-the-normal](https://computergraphics.stackexchange.com/questions/1502/why-is-the-transposed-inverse-of-the-model-view-matrix-used-to-transform-the-normal)
+8. **Stack Overflow — Cylindrical Billboarding (Antorchas mirando a la cámara)**: [https://stackoverflow.com/questions/5467007/inverting-rotation-in-3d-to-make-an-object-always-face-the-camera](https://stackoverflow.com/questions/5467007/inverting-rotation-in-3d-to-make-an-object-always-face-the-camera)
+9. **Game Development Stack Exchange — Cámara en Tercera Persona**: [https://gamedev.stackexchange.com/questions/12731/third-person-camera-implementation](https://gamedev.stackexchange.com/questions/12731/third-person-camera-implementation)
+10. **MDN Web Docs — Detección de Colisiones 3D (AABB y Esferas)**: [https://developer.mozilla.org/en-US/docs/Games/Techniques/3D_collision_detection](https://developer.mozilla.org/en-US/docs/Games/Techniques/3D_collision_detection)

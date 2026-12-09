@@ -345,7 +345,7 @@ export function crearCuadro(ancho: number = 1, alto: number = 1) {
   return { posiciones, normales, uvs, indices, numIndices: indices.length }
 }
 
-// cañon cilindro con tapas y normales apuntando correctamente hacia afuera
+// cañon cilindro con tapas y normales apuntando hacia afuera
 export function crearCanon() {
   const radio = 0.2, largo = 2.0, segmentos = 16 
   const posiciones: number[] = []
@@ -487,7 +487,7 @@ export function crearMontana() {
   return { posiciones: new Float32Array(posiciones), normales: new Float32Array(normales), uvs: new Float32Array(uvs), indices: new Uint16Array(indices), numIndices: indices.length }
 }
 
-// prisma rectangular (caja) con pivote en la base (y = 0) para postes de antorcha estilo Minecraft
+// caja con pivote en la base para postes de antorcha 
 export function crearCaja(ancho: number, alto: number, profundo: number) {
   const x = ancho / 2
   const z = profundo / 2

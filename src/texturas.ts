@@ -5,7 +5,7 @@ export interface GlifoUV {
   vTop: number
   u1: number
   vBot: number
-  aspecto: number // ancho entre alto real del caracter
+  aspecto: number 
 }
 
 export interface texturasJuego {
@@ -164,7 +164,7 @@ function cargarAtlasFuenteDetectado(
   })
 }
 
-// antorcha completa estilo minecraft de llama brasa y palo de madera
+// antorcha tipo minecraft
 function crearTexturaAntorchaMinecraft(gl: WebGL2RenderingContext): WebGLTexture {
   const canvas = document.createElement('canvas')
   canvas.width = 8
@@ -294,7 +294,7 @@ function crearTexturaMira(gl: WebGL2RenderingContext): WebGLTexture {
   return tex
 }
 
-// textura procedural de camuflaje y escamas para el caparazon
+// textura de camuflaje para el caparazon
 function crearTexturaCaparazonCamo(gl: WebGL2RenderingContext): WebGLTexture {
   const canvas = document.createElement('canvas')
   canvas.width = 16
