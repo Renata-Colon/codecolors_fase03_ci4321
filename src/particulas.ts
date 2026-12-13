@@ -8,7 +8,7 @@ export class SistemaParticulas {
 
   constructor(capacidadMaxima: number = 2000) {
     this.capacidadMaxima = capacidadMaxima;
-    this.inicializarPool(); // <--- FALTABA ESTO
+    this.inicializarPool(); 
   }
 
   private inicializarPool(): void {
@@ -201,8 +201,8 @@ export const PRESET_BRASAS_DISPARO: ConfiguracionEmisor = {
   velocidadMin: 8.0,
   velocidadMax: 15.0,
   dispersion: 0.45,
-  tamanoInicial: 0.16,
-  tamanoFinal: 0.02,
+  tamanoInicial: 0.38,
+  tamanoFinal: 0.06,
   gravedad: -4.5,
   arrastre: 2.2,
   reboteSuelo: false,
@@ -234,8 +234,8 @@ export const PRESET_ESCOMBROS: ConfiguracionEmisor = {
   id: 'escombros', // Coincide con PRESETS_VISUALES.escombros
   cantidad: 28,
   areaDispersion: [0.6, 0.6, 0.6], // Nacen distribuidos dentro del volumen de la esfera
-  vidaMin: 1.4,
-  vidaMax: 2.3,
+  vidaMin: 2.0,
+  vidaMax: 3.0,
   velocidadMin: 4.5,
   velocidadMax: 10.5,
   dispersion: 2.0, // Explotan en todas direcciones (360 grados)
@@ -270,19 +270,58 @@ export const PRESET_HUMO_IMPACTO: ConfiguracionEmisor = {
 
 export const PRESET_MAGIA: ConfiguracionEmisor = {
   id: 'magia', // Conecta con PRESETS_VISUALES.magia en particulasRender.ts
-  cantidad: 2,
-  areaDispersion: [1.6, 1.6, 1.6], // Radio inicial alrededor del objetivo
-  vidaMin: 0.8,
-  vidaMax: 1.4,
-  velocidadMin: 1.5,
-  velocidadMax: 2.5,
-  dispersion: 1.0,
-  tamanoInicial: 0.14,
-  tamanoFinal: 0.02,
-  gravedad: 0.2, // Ligera flotación
-  arrastre: 1.2, // Evita que salgan disparadas fuera de órbita
+  cantidad: 3,
+  areaDispersion: [1.8, 1.8, 1.8], 
+  vidaMin: 0.9,
+  vidaMax: 1.6,
+  velocidadMin: 2.0,
+  velocidadMax: 4.0,
+  dispersion: 1.2,
+  tamanoInicial: 0.38,
+  tamanoFinal: 0.06,
+  gravedad: 0.35, // Ligera flotación
+  arrastre: 1.0, // Evita que salgan disparadas fuera de órbita
   reboteSuelo: false,
   elasticidad: 0,
-  fuerzaWander: 0.5,
+  fuerzaWander: 1.5,
   modoSteering: 'orbit', // Usa 'orbit' para rodear el objetivo o 'seek' para atraerlas
 };
+
+export const PRESET_MAGIA_EXPLOSION: ConfiguracionEmisor = {
+  id: 'magia', 
+  cantidad: 35, // Ráfaga abundante de estrellas al explotar
+  areaDispersion: [0.6, 0.6, 0.6],
+  vidaMin: 2.0,
+  vidaMax: 3.0,
+  velocidadMin: 4.0,
+  velocidadMax: 9.5, // Salen disparadas con fuerza igual que los fragmentos
+  dispersion: 2.0, // Explosión esférica en 360 grados
+  tamanoInicial: 0.42,
+  tamanoFinal: 0.04,
+  gravedad: -4.0, // Caen suavemente o flotan un poco más que los escombros
+  arrastre: 1.4, // Frenan en el aire dando efecto de polvo estelar suspendido
+  reboteSuelo: true,
+  elasticidad: 0.5,
+  fuerzaWander: 2.0, // Pequeño zig-zag mágico mientras se dispersan
+  modoSteering: 'ninguno', // 'ninguno' para que no orbiten, sino que escapen
+}
+
+export const PRESET_ESTELA_ESFERA: ConfiguracionEmisor = {
+  id: 'estelaRoja',
+  cantidad: 6, // <-- Más partículas por frame para que la cola no se corte al ir rápido
+  areaDispersion: [0.95, 0.95, 0.95], // <-- Cubre casi todo el diámetro (1.0) rodeando la esfera por todos sus lados
+  vidaMin: 0.35,
+  vidaMax: 0.65,
+  velocidadMin: 1.2,
+  velocidadMax: 2.8,
+  dispersion: 0.9, // <-- Mayor apertura radial para dar sensación de aura envolvente
+  tamanoInicial: 0.48, // <-- Partículas grandes que abrazan el contorno
+  tamanoFinal: 0.04,   // <-- Se estrecha formando la punta de la cola
+  gravedad: 0.8,
+  arrastre: 2.5,
+  reboteSuelo: false,
+  elasticidad: 0,
+  fuerzaWander: 1.4, // <-- Movimiento ondulante alrededor del contorno
+  modoSteering: 'ninguno',
+};
+

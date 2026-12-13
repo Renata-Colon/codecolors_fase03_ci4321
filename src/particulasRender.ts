@@ -10,7 +10,7 @@ import {
 } from './interpolacion'
 
 export interface PresetVisualParticula {
-  texturaKey: 'particulaBrasa' | 'particulaHumo' | 'particulaEscombro' | 'particulaCeniza'
+  texturaKey: 'particulaBrasa' | 'particulaHumo' | 'particulaEscombro' | 'particulaCeniza' | 'particulaEstrella'
   blending: 'aditivo' | 'normal'
   colorInicio: vec4
   colorFin: vec4
@@ -76,10 +76,19 @@ export const PRESETS_VISUALES: Record<string, PresetVisualParticula> = {
   },
   // extra para steering seek/orbit (energia magica alrededor de objetivos)
   magia: {
+    texturaKey: 'particulaEstrella',
+    blending: 'aditivo',
+    colorInicio: vec4.fromValues(1.0, 0.95, 0.35, 1.0),// Amarillo oro brillante
+    colorFin: vec4.fromValues(0.3, 0.85, 1.0, 0.0),// Cian / destello cósmico al final
+    easingTamano: easeOutBack,
+    easingAlfa: easeInOutQuad,
+  },
+  
+  estelaRoja: {
     texturaKey: 'particulaBrasa',
     blending: 'aditivo',
-    colorInicio: vec4.fromValues(0.45, 0.98, 1.0, 1.0),
-    colorFin: vec4.fromValues(0.20, 0.45, 1.0, 0.0),
+    colorInicio: vec4.fromValues(1.0, 0.20, 0.03, 0.85), // Rojo vivo desde que nace
+    colorFin: vec4.fromValues(0.80, 0.01, 0.0, 0.0),     // Rojo carmesí al desvanecerse
     easingTamano: easeOutBack,
     easingAlfa: easeInOutQuad,
   },

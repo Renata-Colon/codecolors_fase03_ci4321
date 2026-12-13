@@ -24,6 +24,7 @@ export interface texturasJuego {
   particulaHumo: WebGLTexture
   particulaEscombro: WebGLTexture
   particulaCeniza: WebGLTexture
+  particulaEstrella: WebGLTexture
 }
 
 // funcion auxiliar para subir imagen a la gpu
@@ -417,6 +418,58 @@ function crearTexturaParticulaRadial(
   return tex
 }
 
+function crearTexturaParticulaEstrella(gl: WebGL2RenderingContext, tam: number = 64): WebGLTexture {
+  const tex = gl.createTexture()!
+  const datos = new Uint8Array(tam * tam * 4)
+  const centro = (tam - 1) / 2
+
+  // Dibujaremos una estrella brillante de 4 puntas principales
+  // con puntas secundarias o un resplandor suave en el centro
+  for (let y = 0; y < tam; y++) {
+    for (let x = 0; x < tam; x++) {
+      const dx = (x - centro) / centro
+      const dy = (y - centro) / centro
+      const dist = Math.sqrt(dx * dx + dy * dy)
+      const idx = (y * tam + x) * 4
+
+      if (dist > 1.0) {
+        datos[idx + 3] = 0
+        continue
+      }
+
+      // Ecuación para un destello / estrella de 4 puntas:
+      // Las puntas se extienden a lo largo de los ejes X e Y
+      const absX = Math.abs(dx)
+      const absY = Math.abs(dy)
+
+      // Astroid / superelipse invertida para formar puntas cóncavas
+      const factorForma = Math.pow(absX, 0.55) + Math.pow(absY, 0.55)
+      let alfa = Math.max(0, 1.0 - factorForma)
+
+      // Núcleo central brillante
+      const nucleo = Math.max(0, 1.0 - dist * 3.0)
+      alfa = Math.max(alfa, nucleo)
+
+      // Un toque de resplandor difuso alrededor
+      const brilloDifuso = Math.pow(Math.max(0, 1.0 - dist), 3.5) * 0.4
+      alfa = Math.min(1.0, alfa + brilloDifuso)
+
+      datos[idx] = 255     // R
+      datos[idx + 1] = 255 // G
+      datos[idx + 2] = 255 // B
+      datos[idx + 3] = Math.round(alfa * 255) // A
+    }
+  }
+
+  gl.bindTexture(gl.TEXTURE_2D, tex)
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, tam, tam, 0, gl.RGBA, gl.UNSIGNED_BYTE, datos)
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
+  return tex
+}
+
 // funcion principal para cargar todas las texturas
 export async function cargarTexturas(gl: WebGL2RenderingContext): Promise<texturasJuego> {
   const suelo = await cargarUnaTextura(gl, '/texturas/perlin-noise.jpg', true)
@@ -434,6 +487,7 @@ export async function cargarTexturas(gl: WebGL2RenderingContext): Promise<textur
   const particulaHumo = crearTexturaParticulaRadial(gl, 'humo')
   const particulaEscombro = crearTexturaParticulaRadial(gl, 'escombro')
   const particulaCeniza = crearTexturaParticulaRadial(gl, 'ceniza')
+  const particulaEstrella = crearTexturaParticulaEstrella(gl)
 
   return {
     suelo,
@@ -451,5 +505,6 @@ export async function cargarTexturas(gl: WebGL2RenderingContext): Promise<textur
     particulaHumo,
     particulaEscombro,
     particulaCeniza,
+    particulaEstrella,
   }
 }

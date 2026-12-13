@@ -83,6 +83,11 @@ export class EscenaGrafica implements EscenaJuego {
   private proyectilActivo = false
   private mostrarTrayectoria = true
   private objetivosVivos = [true, true, true]
+  private posicionesObjetivosActuales: [number, number, number][] = [
+    [-8, 1.0, -10],
+    [8, 4.5, -12],
+    [0, 7.5, -14]
+  ]
   private esferasLibres: { pos: [number, number, number], dirZ: number }[] = [
     { pos: [-9, 0.5, -14.5], dirZ: 1 },
     { pos: [0, 0.5, 14.5], dirZ: -1 },
@@ -110,6 +115,10 @@ export class EscenaGrafica implements EscenaJuego {
   
   public fijarParticulas(particulas: Particula[]): void {
      this.particulas = particulas
+  }
+  
+  public obtenerEsferasLibres(): { pos: [number, number, number], dirZ: number }[] {
+    return this.esferasLibres
   }
   
   public obtenerCajasEsferasLibres(): CajaAABB[] {
@@ -160,7 +169,7 @@ export class EscenaGrafica implements EscenaJuego {
   }
   
   public actualizarEsferaLibre(dt: number): void {
-    const velocidad = 6.0
+    const velocidad = 10.0
     const radioEsfera = 0.5
     const limiteSuelo = 15.0 - radioEsfera
 
@@ -512,7 +521,10 @@ export class EscenaGrafica implements EscenaJuego {
     ]
   }
   public actualizarObjetivos(objetivos: any[]): void {
-    for (let i = 0; i < 3; i++) this.objetivosVivos[i] = objetivos[i].vivo
+    for (let i = 0; i < 3; i++) {
+      this.objetivosVivos[i] = objetivos[i].vivo
+      this.posicionesObjetivosActuales[i] = [...objetivos[i].posicion]
+    }
   }
 
   public renderizar(matrizVista: Float32Array, matrizProyeccion: Float32Array): void {
@@ -603,7 +615,7 @@ export class EscenaGrafica implements EscenaJuego {
     for (const esfera of this.esferasLibres) {
       mat4.identity(this.modelEsferaLibre)
       mat4.translate(this.modelEsferaLibre, this.modelEsferaLibre, esfera.pos)
-      mat4.rotateX(this.modelEsferaLibre, this.modelEsferaLibre, esfera.pos[2] * 2.0)
+     // mat4.rotateX(this.modelEsferaLibre, this.modelEsferaLibre, esfera.pos[2] * 2.0)
       this.fijarModelo(this.modelEsferaLibre)
       this.ff.drawElements(this.gl.TRIANGLES, this.numIndicesEsferaLibre, this.gl.UNSIGNED_SHORT, 0)
     }
@@ -735,7 +747,7 @@ export class EscenaGrafica implements EscenaJuego {
     this.sinTextura()
     for (let i = 0; i < 3; i++) {
       if (this.objetivosVivos[i]) {
-        const pos = this.obtenerPosicionesObjetivos()[i].posicion
+        const pos = this.posicionesObjetivosActuales[i]
         const modelObj = mat4.create()
         mat4.translate(modelObj, modelObj, pos)
         this.fijarModelo(modelObj)

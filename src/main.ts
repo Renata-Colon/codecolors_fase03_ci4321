@@ -12,6 +12,8 @@ import {
   PRESET_ESCOMBROS,
   PRESET_HUMO_IMPACTO,
   PRESET_MAGIA,
+  PRESET_MAGIA_EXPLOSION,
+  PRESET_ESTELA_ESFERA,
   } from './particulas'
 
 // contrato de la escena
@@ -31,6 +33,7 @@ export interface EscenaJuego {
   alternarTrayectoria: () => void
   fijarTrayectoria: (activa: boolean) => void
   fijarParticulas: (particulas: Particula[]) => void
+  obtenerEsferasLibres: () => { pos: [number, number, number], dirZ: number }[]
 }
 
 // orquestador principal del juego
@@ -45,7 +48,8 @@ export class OrquestadorJuego {
   private reiniciandoPendiente = false
   private modoCamaraActual: modoCamara = 'tercera'
   private canvas: HTMLCanvasElement
-  private sistemaParticulas = new SistemaParticulas(2000)
+  private sistemaParticulas = new SistemaParticulas(3000)
+  private tiempoAcumulado = 0
 
   constructor(canvas: HTMLCanvasElement, escena: EscenaJuego) {
     this.canvas = canvas
@@ -145,10 +149,34 @@ export class OrquestadorJuego {
 
     // fase dos actualizar fisica
     this.escena.actualizarEsferaLibre(dt)
+    
+
+    // Emitir estela de fuego redonda detrás de cada esfera libre
+    for (const esfera of this.escena.obtenerEsferasLibres()) {
+      // Emitimos directamente desde el centro de la esfera para que la envuelva
+      const direccionCola: [number, number, number] = [0, 0.15, -esfera.dirZ]
+      this.sistemaParticulas.emitir(PRESET_ESTELA_ESFERA, esfera.pos, direccionCola)
+    }
+    
     const cajasEsferas = this.escena.obtenerCajasEsferasLibres()
     
     // 1. Guardamos qué objetivos estaban vivos antes de mover el proyectil
     const vivosAntes = this.estado.objetivos.map((obj) => obj.vivo)
+    
+    this.tiempoAcumulado += dt
+    const posicionesBase = this.escena.obtenerPosicionesObjetivos()
+
+    for (let i = 0; i < this.estado.objetivos.length; i++) {
+      const obj = this.estado.objetivos[i]
+      if (!obj.vivo) continue
+
+        const yBase = posicionesBase[i].posicion[1]
+        const amplitud = 0.35   // Distancia que sube y baja desde su centro
+        const frecuencia = 2.5  // Velocidad del movimiento vertical
+        const desfase = i * 1.5 // Desfase para que no suban y bajen al mismo tiempo
+
+        obj.posicion[1] = yBase + Math.sin(this.tiempoAcumulado * frecuencia + desfase) * amplitud
+     }
     
      this.fisica.actualizar(this.estado, dt, cajasEsferas)
     
@@ -159,6 +187,7 @@ export class OrquestadorJuego {
         const estiloEscombro = i < 2 ? 'escombrosMorado' : 'escombrosVerde'
         this.sistemaParticulas.emitir({ ...PRESET_ESCOMBROS, id: estiloEscombro }, obj.posicion, [0, 1, 0])
         this.sistemaParticulas.emitir(PRESET_HUMO_IMPACTO, obj.posicion, [0, 1, 0])
+        this.sistemaParticulas.emitir(PRESET_MAGIA_EXPLOSION, obj.posicion, [0, 1, 0])
       }
     }
    
@@ -182,7 +211,7 @@ export class OrquestadorJuego {
     const todosDestruidos = this.estado.objetivos.every((obj) => !obj.vivo)
     if (todosDestruidos && !this.reiniciandoPendiente) {
       this.reiniciandoPendiente = true
-      setTimeout(() => { this.reiniciar() }, 1000)
+      setTimeout(() => { this.reiniciar() }, 3000)
     }
 
     // sincronizar estado con la escena
