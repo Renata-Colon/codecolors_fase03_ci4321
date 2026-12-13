@@ -4,7 +4,15 @@ import { ManejadorEntrada } from './entrada'
 import { MotorFisico, CajaAABB } from './fisica'
 import { createFixedFunction } from './vendor/ff/ff'
 import { EscenaGrafica } from './escena'
-import { SistemaParticulas, PRESET_CENIZA_LAVA } from './particulas'
+import { 
+  SistemaParticulas, 
+  PRESET_CENIZA_LAVA, 
+  PRESET_BRASAS_DISPARO,
+  PRESET_HUMO_DISPARO, 
+  PRESET_ESCOMBROS,
+  PRESET_HUMO_IMPACTO,
+  PRESET_MAGIA,
+  } from './particulas'
 
 // contrato de la escena
 export interface EscenaJuego {
@@ -129,16 +137,42 @@ export class OrquestadorJuego {
     if (this.entrada.disparoSolicitado) {
       const punta = this.escena.obtenerPuntaCanon()
       this.fisica.lanzar(this.estado, punta.posicion, punta.adelante)
+      // emitir brasas y humo desde la punta del canon
+      this.sistemaParticulas.emitir(PRESET_BRASAS_DISPARO, punta.posicion, punta.adelante)
+      this.sistemaParticulas.emitir(PRESET_HUMO_DISPARO, punta.posicion, punta.adelante)
       this.entrada.disparoSolicitado = false
     }
 
     // fase dos actualizar fisica
     this.escena.actualizarEsferaLibre(dt)
     const cajasEsferas = this.escena.obtenerCajasEsferasLibres()
-    this.fisica.actualizar(this.estado, dt, cajasEsferas)
+    
+    // 1. Guardamos qué objetivos estaban vivos antes de mover el proyectil
+    const vivosAntes = this.estado.objetivos.map((obj) => obj.vivo)
+    
+     this.fisica.actualizar(this.estado, dt, cajasEsferas)
+    
+    // 2. Si alguno pasó de vivo -> destruido en este frame, emitimos escombros y humo en su posición
+    for (let i = 0; i < this.estado.objetivos.length; i++) {
+      const obj = this.estado.objetivos[i]
+      if (vivosAntes[i] && !obj.vivo) {
+        const estiloEscombro = i < 2 ? 'escombrosMorado' : 'escombrosVerde'
+        this.sistemaParticulas.emitir({ ...PRESET_ESCOMBROS, id: estiloEscombro }, obj.posicion, [0, 1, 0])
+        this.sistemaParticulas.emitir(PRESET_HUMO_IMPACTO, obj.posicion, [0, 1, 0])
+      }
+    }
+   
 
     // emitir cenizas continuamente desde el nivel del mar de lava
     this.sistemaParticulas.emitir(PRESET_CENIZA_LAVA, [0, -1.1, 0], [0, 1, 0])
+    
+    // emitir efecto de magia alrededor de cada objetivo vivo
+    for (const obj of this.estado.objetivos) {
+      if (obj.vivo) {
+        this.sistemaParticulas.emitir(PRESET_MAGIA, obj.posicion, [0, 1, 0])
+      }
+    }
+    
     this.sistemaParticulas.actualizar(dt)
 
     if (this.estado.desplazamientoY <= -5) {

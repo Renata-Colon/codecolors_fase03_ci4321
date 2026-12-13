@@ -373,10 +373,24 @@ function crearTexturaParticulaRadial(
         const falloff = Math.max(0, 1 - dist)
         alfa = Math.pow(falloff, 2.2)
       } else if (tipo === 'humo') {
-        // nube organica modulada con ondas suaves
-        const onda = 0.85 + 0.15 * Math.sin(angulo * 3 + dist * 4) * Math.cos(angulo * 2)
-        const falloff = Math.max(0, 1 - dist / onda)
-        alfa = falloff * falloff * (3 - 2 * falloff)
+        // cumulo redondeado formado por varias esferas suaves superpuestas
+        const lobulos: [number, number, number][] = [
+          [0.0, 0.0, 0.72],    // centro principal grande
+          [-0.28, 0.14, 0.48], // bolita superior izquierda
+          [0.26, 0.18, 0.45],  // bolita superior derecha
+          [-0.22, -0.22, 0.46],// bolita inferior izquierda
+          [0.24, -0.18, 0.50], // bolita inferior derecha
+        ]
+
+        let maxAlfa = 0
+        for (const [cx, cy, radio] of lobulos) {
+          const d = Math.hypot(dx - cx, dy - cy)
+          const falloff = Math.max(0, 1 - d / radio)
+          // smoothstep cubico para bordes bien redondos y esponjosos
+          const a = falloff * falloff * (3 - 2 * falloff)
+          if (a > maxAlfa) maxAlfa = a
+        }
+        alfa = maxAlfa
       } else if (tipo === 'escombro') {
         // poligono irregular rocoso con bordes nitidos
         const radioRoca = 0.72 + 0.18 * Math.sin(angulo * 5 + 0.8) + 0.10 * Math.cos(angulo * 3)

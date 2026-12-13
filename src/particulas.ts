@@ -87,6 +87,7 @@ export class SistemaParticulas {
       p.tamanoFinal = config.tamanoFinal;
       p.anguloWander = Math.random() * Math.PI * 2;
       vec3.set(p.posicion, x, y, z);
+      (p as any).centroOrbit = vec3.fromValues(origen[0], origen[1], origen[2]);
 
       // 3. Dirección + dispersión aleatoria segura (evitando NaN)
       const rapidez = config.velocidadMin + Math.random() * (config.velocidadMax - config.velocidadMin);
@@ -153,8 +154,9 @@ export class SistemaParticulas {
   }
 
   private aplicarSteering(p: Particula, dt: number): void {
+    const centro = (p as any).centroOrbit || this.puntoObjetivoSteering;
     const deseado = vec3.create();
-    vec3.subtract(deseado, this.puntoObjetivoSteering, p.posicion);
+    vec3.subtract(deseado, centro, p.posicion);
 
     if (p.config.modoSteering === 'orbit') {
       const tangente = vec3.fromValues(-deseado[2], 0, deseado[0]);
@@ -189,4 +191,98 @@ export const PRESET_CENIZA_LAVA: ConfiguracionEmisor = {
   elasticidad: 0,
   fuerzaWander: 1.2,
   modoSteering: 'ninguno',
+};
+
+export const PRESET_BRASAS_DISPARO: ConfiguracionEmisor = {
+  id: 'brasas',
+  cantidad: 20,
+  vidaMin: 0.25,
+  vidaMax: 0.6,
+  velocidadMin: 8.0,
+  velocidadMax: 15.0,
+  dispersion: 0.45,
+  tamanoInicial: 0.16,
+  tamanoFinal: 0.02,
+  gravedad: -4.5,
+  arrastre: 2.2,
+  reboteSuelo: false,
+  elasticidad: 0,
+  fuerzaWander: 0,
+  modoSteering: 'ninguno',
+};
+
+export const PRESET_HUMO_DISPARO: ConfiguracionEmisor = {
+  id: 'humo',
+  cantidad: 3,
+  areaDispersion: [0.3, 0.3, 0.3], // evita que las 3 nazcan exactamente en el mismo pixel
+  vidaMin: 1.2,
+  vidaMax: 1.8,
+  velocidadMin: 1.2,
+  velocidadMax: 2.6,
+  dispersion: 0.45,
+  tamanoInicial: 0.35,
+  tamanoFinal: 1.15,
+  gravedad: 0.85,
+  arrastre: 2.4,
+  reboteSuelo: false,
+  elasticidad: 0,
+  fuerzaWander: 0.6,
+  modoSteering: 'ninguno',
+};
+
+export const PRESET_ESCOMBROS: ConfiguracionEmisor = {
+  id: 'escombros', // Coincide con PRESETS_VISUALES.escombros
+  cantidad: 28,
+  areaDispersion: [0.6, 0.6, 0.6], // Nacen distribuidos dentro del volumen de la esfera
+  vidaMin: 1.4,
+  vidaMax: 2.3,
+  velocidadMin: 4.5,
+  velocidadMax: 10.5,
+  dispersion: 2.0, // Explotan en todas direcciones (360 grados)
+  tamanoInicial: 0.22,
+  tamanoFinal: 0.08,
+  gravedad: -16.0, // Caen con fuerza hacia la plataforma
+  arrastre: 0.35,
+  reboteSuelo: true, // Rebotan al tocar y = 0 (Tarea 5)
+  elasticidad: 0.45,
+  fuerzaWander: 0,
+  modoSteering: 'ninguno',
+};
+
+export const PRESET_HUMO_IMPACTO: ConfiguracionEmisor = {
+  id: 'humo',
+  cantidad: 5,
+  areaDispersion: [0.5, 0.5, 0.5],
+  vidaMin: 1.1,
+  vidaMax: 1.8,
+  velocidadMin: 1.0,
+  velocidadMax: 2.8,
+  dispersion: 1.5,
+  tamanoInicial: 0.45,
+  tamanoFinal: 1.4,
+  gravedad: 0.9, // Flota hacia arriba
+  arrastre: 2.0,
+  reboteSuelo: false,
+  elasticidad: 0,
+  fuerzaWander: 0.6,
+  modoSteering: 'ninguno',
+};
+
+export const PRESET_MAGIA: ConfiguracionEmisor = {
+  id: 'magia', // Conecta con PRESETS_VISUALES.magia en particulasRender.ts
+  cantidad: 2,
+  areaDispersion: [1.6, 1.6, 1.6], // Radio inicial alrededor del objetivo
+  vidaMin: 0.8,
+  vidaMax: 1.4,
+  velocidadMin: 1.5,
+  velocidadMax: 2.5,
+  dispersion: 1.0,
+  tamanoInicial: 0.14,
+  tamanoFinal: 0.02,
+  gravedad: 0.2, // Ligera flotación
+  arrastre: 1.2, // Evita que salgan disparadas fuera de órbita
+  reboteSuelo: false,
+  elasticidad: 0,
+  fuerzaWander: 0.5,
+  modoSteering: 'orbit', // Usa 'orbit' para rodear el objetivo o 'seek' para atraerlas
 };

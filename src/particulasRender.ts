@@ -33,8 +33,8 @@ export const PRESETS_VISUALES: Record<string, PresetVisualParticula> = {
   humo: {
     texturaKey: 'particulaHumo',
     blending: 'normal',
-    colorInicio: vec4.fromValues(0.65, 0.62, 0.60, 0.85),
-    colorFin: vec4.fromValues(0.25, 0.22, 0.22, 0.0),
+    colorInicio: vec4.fromValues(0.75, 0.72, 0.70, 0.55), // Mas suave para parecer nube
+    colorFin: vec4.fromValues(0.35, 0.32, 0.32, 0.0),    // Se disipa a 0.0
     easingTamano: easeOutCubic,
     easingAlfa: easeInOutQuad,
   },
@@ -44,6 +44,24 @@ export const PRESETS_VISUALES: Record<string, PresetVisualParticula> = {
     blending: 'normal',
     colorInicio: vec4.fromValues(0.95, 0.55, 0.95, 1.0),
     colorFin: vec4.fromValues(0.45, 0.20, 0.50, 0.0),
+    easingTamano: easeOutCubic,
+    easingAlfa: easeInOutQuad,
+  },
+  // escombros objetivo morado [0.5, 0.1, 0.6] + proyectil azul [0.3, 0.7, 1.0]
+  escombrosMorado: {
+    texturaKey: 'particulaEscombro',
+    blending: 'normal',
+    colorInicio: vec4.fromValues(0.45, 0.42, 0.85, 1.0), // Mezcla violeta-azul brillante
+    colorFin: vec4.fromValues(0.22, 0.12, 0.45, 0.0),    // Se oscurece al desvanecerse
+    easingTamano: easeOutCubic,
+    easingAlfa: easeInOutQuad,
+  },
+  // escombros objetivo verde [0.1, 0.8, 0.2] + proyectil azul [0.3, 0.7, 1.0]
+  escombrosVerde: {
+    texturaKey: 'particulaEscombro',
+    blending: 'normal',
+    colorInicio: vec4.fromValues(0.20, 0.78, 0.62, 1.0), // Mezcla turquesa/aguamarina
+    colorFin: vec4.fromValues(0.08, 0.35, 0.30, 0.0),
     easingTamano: easeOutCubic,
     easingAlfa: easeInOutQuad,
   },
