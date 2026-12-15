@@ -290,7 +290,7 @@ export const PRESET_HUMO_IMPACTO: ConfiguracionEmisor = {
 
 export const PRESET_MAGIA: ConfiguracionEmisor = {
   id: 'magia', // Conecta con PRESETS_VISUALES.magia en particulasRender.ts
-  cantidad: 3,
+  cantidad: 2,
   areaDispersion: [1.8, 1.8, 1.8], 
   vidaMin: 0.9,
   vidaMax: 1.6,
@@ -348,7 +348,7 @@ export const PRESET_ESTELA_ESFERA: ConfiguracionEmisor = {
 export const PRESET_FUEGO_ARTIFICIAL_BASE: ConfiguracionEmisor = {
   id: 'fuegoRojo',
   forma: 'anillo',      // <-- Activa el estallido circular
-  cantidad: 48,         // 48 puntos equidistantes forman un círculo muy limpio
+  cantidad: 48,         // 48 puntos equidistantes forman un círculo 
   // Sin areaDispersion: todas nacen exactamente en el mismo punto [x, y, z]
   vidaMin: 5.0,
   vidaMax: 5.5,

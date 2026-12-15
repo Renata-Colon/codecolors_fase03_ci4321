@@ -80,9 +80,6 @@ export class ManejadorEntrada {
       this.referenciaEstado.desplazamientoZ -= adelanteZ * VELOCIDAD_MOVIMIENTO * dt
     }
 
-    //this.referenciaEstado.desplazamientoX = Math.max(-14, Math.min(14, this.referenciaEstado.desplazamientoX))
-    //this.referenciaEstado.desplazamientoZ = Math.max(-14, Math.min(14, this.referenciaEstado.desplazamientoZ))
-
     // cabeza y torreta con flechas izquierda y derecha para rotacion en y
     if (this.teclas['ArrowLeft']) {
       this.referenciaEstado.rotacionTorreta += VELOCIDAD_GIRO_TORRETA * dt
@@ -93,7 +90,7 @@ export class ManejadorEntrada {
 
     // inclinacion del cañon con flechas arriba y abajo para rotacion en x
     if (this.teclas['ArrowUp']) {
-      this.referenciaEstado.inclinacionCanon = Math.min(90, this.referenciaEstado.inclinacionCanon + VELOCIDAD_INCLINACION * dt)
+      this.referenciaEstado.inclinacionCanon = Math.min(89.9, this.referenciaEstado.inclinacionCanon + VELOCIDAD_INCLINACION * dt)
     }
     if (this.teclas['ArrowDown']) {
       this.referenciaEstado.inclinacionCanon = Math.max(5, this.referenciaEstado.inclinacionCanon - VELOCIDAD_INCLINACION * dt)

@@ -47,17 +47,18 @@ export function configurarCamara(
     vec3.set(eyeDestino, posTanque[0], 34, posTanque[2] + 0.01)
     vec3.set(targetDestino, posTanque[0], posTanque[1], posTanque[2])
   } else if (modo === 'primera' && puntaCanon) {
+    const offsetAdelante = 0.7
     vec3.set(
       eyeDestino,
-      puntaCanon.posicion[0] - puntaCanon.adelante[0] * 0.4,
-      puntaCanon.posicion[1] + 0.35,
-      puntaCanon.posicion[2] - puntaCanon.adelante[2] * 0.4
+      puntaCanon.posicion[0] + puntaCanon.adelante[0] * offsetAdelante,
+      puntaCanon.posicion[1] + puntaCanon.adelante[1] * offsetAdelante,
+      puntaCanon.posicion[2] + puntaCanon.adelante[2] * offsetAdelante
     )
     vec3.set(
       targetDestino,
-      puntaCanon.posicion[0] + puntaCanon.adelante[0] * 10,
-      puntaCanon.posicion[1] + puntaCanon.adelante[1] * 10,
-      puntaCanon.posicion[2] + puntaCanon.adelante[2] * 10
+      eyeDestino[0] + puntaCanon.adelante[0] * 10,
+      eyeDestino[1] + puntaCanon.adelante[1] * 10,
+      eyeDestino[2] + puntaCanon.adelante[2] * 10
     )
   } else {
     // tercera persona con vista panoramica amplia de la arena
