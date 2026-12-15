@@ -38,6 +38,7 @@ export type IdPresetParticula = string;
 
 export interface ConfiguracionEmisor {
   id: IdPresetParticula;
+  forma?: 'esfera' | 'anillo';
   cantidad: number;             // Cuantas particulas salen por emision
   areaDispersion?: [number, number, number]; //  [anchoX, altoY, largoZ] alrededor del origen
   zonaExclusion?: [number, number, number, number]; // [minX, maxX, minZ, maxZ] donde NO puede nacer

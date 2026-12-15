@@ -37,6 +37,7 @@ El proyecto implementa un **árbol de escena jerárquico** utilizando matrices d
 | **`C`** | Cambia el tipo de cámara: cenital, tercera persona y primera persona |
 | **`T`** | Desactiva la prediccion de la trayectoria |
 | **`1`, `2`, `3`** | Seleccionar directamente el nivel de fuerza |
+| **+** | Sorpresa, mira al cielo y encuentralo!!!|
 
 ## Arquitectura de esta fase
 El código está organizado dentro de la carpeta `src/`, separando claramente las responsabilidades para mantener la lógica del juego desacoplada de los gráficos:

@@ -97,15 +97,35 @@ export class SistemaParticulas {
         direccion[1] + (Math.random() - 0.5) * config.dispersion,
         direccion[2] + (Math.random() - 0.5) * config.dispersion
       );
-
-      if (vec3.length(p.velocidad) > 0.0001) {
-        vec3.normalize(p.velocidad, p.velocidad);
-        vec3.scale(p.velocidad, p.velocidad, rapidez);
+      
+      if (config.forma === 'anillo') {
+        // Distribución uniforme en 360° en el plano horizontal (X, Z)
+        const angulo = (c / config.cantidad) * Math.PI * 2;
+        vec3.set(
+          p.velocidad,
+          Math.cos(angulo) * rapidez,
+          0, // Empieza plano en el cielo y luego cae por gravedad
+          Math.sin(angulo) * rapidez
+        );
       } else {
-        vec3.set(p.velocidad, 0, rapidez, 0);
+        // Comportamiento original para otros efectos
+        vec3.set(
+          p.velocidad,
+          direccion[0] + (Math.random() - 0.5) * config.dispersion,
+          direccion[1] + (Math.random() - 0.5) * config.dispersion,
+          direccion[2] + (Math.random() - 0.5) * config.dispersion
+        );
+
+        if (vec3.length(p.velocidad) > 0.0001) {
+          vec3.normalize(p.velocidad, p.velocidad);
+          vec3.scale(p.velocidad, p.velocidad, rapidez);
+        } else {
+          vec3.set(p.velocidad, 0, rapidez, 0);
+        }
       }
-    }
-  }
+     }
+   }
+
 
   public actualizar(dt: number): void {
     for (let i = 0; i < this.capacidadMaxima; i++) {
@@ -325,3 +345,41 @@ export const PRESET_ESTELA_ESFERA: ConfiguracionEmisor = {
   modoSteering: 'ninguno',
 };
 
+export const PRESET_FUEGO_ARTIFICIAL_BASE: ConfiguracionEmisor = {
+  id: 'fuegoRojo',
+  forma: 'anillo',      // <-- Activa el estallido circular
+  cantidad: 48,         // 48 puntos equidistantes forman un círculo muy limpio
+  // Sin areaDispersion: todas nacen exactamente en el mismo punto [x, y, z]
+  vidaMin: 5.0,
+  vidaMax: 5.5,
+  velocidadMin: 9.0,    // Misma velocidad inicial para todas = radio uniforme
+  velocidadMax: 9.0,
+  dispersion: 0,
+  tamanoInicial: 0.45,
+  tamanoFinal: 0.08,
+  gravedad: -3.8,       // El anillo se abre y desciende suavemente hacia el suelo
+  arrastre: 0.9,        // Frena la expansión para que alcance un radio máximo definido
+  reboteSuelo: true,    // Rebotan al tocar y = 0
+  elasticidad: 0.35,
+  fuerzaWander: 0,      // En 0 para no deformar la geometría del círculo
+  modoSteering: 'ninguno',
+};
+
+export const PRESET_HUMO_RUEDAS: ConfiguracionEmisor = {
+  id: 'humo', 
+  cantidad: 1, 
+  areaDispersion: [0.45, 0.18, 0.45],
+  vidaMin: 0.65,
+  vidaMax: 1.15,
+  velocidadMin: 0.4,
+  velocidadMax: 1.1,
+  dispersion: 0.8,
+  tamanoInicial: 0.16,
+  tamanoFinal: 0.55,
+  gravedad: 0.55, // Sube suavemente desde el suelo
+  arrastre: 2.8,  // Frena rápido para quedarse formando una estela detrás
+  reboteSuelo: false,
+  elasticidad: 0,
+  fuerzaWander: 0.5,
+  modoSteering: 'ninguno',
+};

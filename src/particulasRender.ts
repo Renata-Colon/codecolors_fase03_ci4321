@@ -92,6 +92,39 @@ export const PRESETS_VISUALES: Record<string, PresetVisualParticula> = {
     easingTamano: easeOutBack,
     easingAlfa: easeInOutQuad,
   },
+  
+  fuegoRojo: {
+    texturaKey: 'particulaEstrella',
+    blending: 'aditivo',
+    colorInicio: vec4.fromValues(1.0, 0.25, 0.25, 1.0),
+    colorFin: vec4.fromValues(1.0, 0.05, 0.0, 0.0),
+    easingTamano: easeOutBack,
+    easingAlfa: easeInOutQuad,
+  },
+  fuegoCyan: {
+    texturaKey: 'particulaEstrella',
+    blending: 'aditivo',
+    colorInicio: vec4.fromValues(0.2, 0.95, 1.0, 1.0),
+    colorFin: vec4.fromValues(0.0, 0.35, 1.0, 0.0),
+    easingTamano: easeOutBack,
+    easingAlfa: easeInOutQuad,
+  },
+  fuegoOro: {
+    texturaKey: 'particulaEstrella',
+    blending: 'aditivo',
+    colorInicio: vec4.fromValues(1.0, 0.92, 0.3, 1.0),
+    colorFin: vec4.fromValues(1.0, 0.45, 0.05, 0.0),
+    easingTamano: easeOutBack,
+    easingAlfa: easeInOutQuad,
+  },
+  fuegoMagenta: {
+    texturaKey: 'particulaEstrella',
+    blending: 'aditivo',
+    colorInicio: vec4.fromValues(1.0, 0.3, 0.95, 1.0),
+    colorFin: vec4.fromValues(0.55, 0.0, 0.85, 0.0),
+    easingTamano: easeOutBack,
+    easingAlfa: easeInOutQuad,
+  },
 }
 
 const PRESET_DEFECTO = PRESETS_VISUALES.brasas

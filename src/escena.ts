@@ -75,6 +75,7 @@ export class EscenaGrafica implements EscenaJuego {
   private nivelFuerzaActual: 1 | 2 | 3 = 1
   private puntajeActual = 0
   private camaraActual: modoCamara = 'tercera'
+  private mostrarMensajeCielo = false
 
   // 0 es verde original, 1 es textura camuflaje procedural, 2 es bowser volcanico
   private modoAspectoCaparazon: 0 | 1 | 2 = 0
@@ -121,6 +122,27 @@ export class EscenaGrafica implements EscenaJuego {
     return this.esferasLibres
   }
   
+  public obtenerPosicionesRuedas(): [number, number, number][] {
+    const s = this.ESCALA_TANQUE
+    const cos = Math.cos(this.rotacionCuerpoRad)
+    const sin = Math.sin(this.rotacionCuerpoRad)
+    const ruedasLocales: [number, number][] = [
+      [-0.9, -0.7], // delantera izquierda
+      [ 0.9, -0.7], // delantera derecha
+      [-0.9,  0.7], // trasera izquierda
+      [ 0.9,  0.7], // trasera derecha
+    ]
+
+    return ruedasLocales.map(([rx, rz]) => {
+      const lx = rx * s
+      const lz = rz * s
+      // Rotación en Y en el espacio del mundo + traslación del tanque
+      const mundoX = this.desplazamientoX + (lx * cos + lz * sin)
+      const mundoZ = this.desplazamientoZ + (-lx * sin + lz * cos)
+      return [mundoX, 0.22, mundoZ]
+    })
+  }
+  
   public obtenerCajasEsferasLibres(): CajaAABB[] {
     const radio = 0.5
     return this.esferasLibres.map((esfera) => ({
@@ -128,6 +150,97 @@ export class EscenaGrafica implements EscenaJuego {
       max: [esfera.pos[0] + radio, esfera.pos[1] + radio, esfera.pos[2] + radio]
     }))
   }
+  
+  public alternarMensajeCielo(): void {
+    this.mostrarMensajeCielo = !this.mostrarMensajeCielo
+  }
+  
+  private dibujarMensajeCielo3D(): void {
+    if (
+      !this.mostrarMensajeCielo ||
+      !this.texturas?.fuente ||
+      !this.texturas?.glifosFuente ||
+      !this.vaoCaracter ||
+      !this.uvBufferCaracter
+    ) return
+
+    // Dividimos el mensaje en líneas para formar un bloque centrado
+    const lineas = [
+      'NOS VEMOS EN',
+      'GRAFICAS 2'
+    ]
+    const altoLetra = 2.6
+    const espaciadoLineas = altoLetra * 1.35 // Separación vertical entre renglones
+
+    this.ff.disable('lighting')
+    this.gl.disable(this.gl.CULL_FACE)
+    this.gl.enable(this.gl.BLEND)
+    this.gl.blendFunc(this.gl.SRC_ALPHA, this.gl.ONE_MINUS_SRC_ALPHA)
+    this.gl.depthMask(false)
+
+    this.ff.enable('texture2D')
+    this.gl.activeTexture(this.gl.TEXTURE0)
+    this.gl.bindTexture(this.gl.TEXTURE_2D, this.texturas.fuente)
+    this.ff.setColor([1.0, 0.9, 0.3])
+    this.gl.bindVertexArray(this.vaoCaracter)
+
+    // Posición estática en el centro del cielo sobre la plataforma
+    const baseMensaje = mat4.create()
+    mat4.translate(baseMensaje, baseMensaje, [0, 30.0, -4.0])
+    mat4.rotateX(baseMensaje, baseMensaje, Math.PI / 2)
+
+    // Calculamos la altura total del bloque para que quede centrado verticalmente
+    const altoTotalBloque = (lineas.length - 1) * espaciadoLineas
+    const espacio = altoLetra * 0.45
+    const tracking = altoLetra * 0.12
+
+    for (let idxLinea = 0; idxLinea < lineas.length; idxLinea++) {
+      const textoLinea = lineas[idxLinea]
+      const anchoLinea = this.medirTexto(textoLinea, altoLetra)
+
+      // Cada línea se centra horizontalmente en X y baja en Y local según su índice
+      let cursorX = -anchoLinea * 0.5
+      const cursorY = (altoTotalBloque * 0.5) - idxLinea * espaciadoLineas
+
+      for (let i = 0; i < textoLinea.length; i++) {
+        const ch = textoLinea[i]
+        if (ch === ' ') {
+          cursorX += espacio
+          continue
+        }
+
+        const glifo = this.texturas.glifosFuente[ch]
+        if (!glifo) {
+          cursorX += espacio
+          continue
+        }
+
+        const anchoLetra = altoLetra * glifo.aspecto
+        const uvs = new Float32Array([
+          glifo.u0, glifo.vBot,   glifo.u1, glifo.vBot,   glifo.u1, glifo.vTop,
+          glifo.u0, glifo.vBot,   glifo.u1, glifo.vTop,   glifo.u0, glifo.vTop,
+        ])
+
+        this.gl.bindBuffer(this.gl.ARRAY_BUFFER, this.uvBufferCaracter)
+        this.gl.bufferSubData(this.gl.ARRAY_BUFFER, 0, uvs)
+
+        mat4.copy(this.modelUI, baseMensaje)
+        mat4.translate(this.modelUI, this.modelUI, [cursorX + anchoLetra * 0.5, cursorY, 0])
+        mat4.scale(this.modelUI, this.modelUI, [anchoLetra, altoLetra, 1])
+        this.fijarModelo(this.modelUI)
+        this.ff.drawElements(this.gl.TRIANGLES, 6, this.gl.UNSIGNED_SHORT, 0)
+
+        cursorX += anchoLetra + tracking
+      }
+    }
+
+    this.sinTextura()
+    this.gl.depthMask(true)
+    this.gl.disable(this.gl.BLEND)
+    this.gl.enable(this.gl.CULL_FACE)
+    this.ff.enable('lighting')
+  }
+
   
   private rotacionRuedaRad = 0
   private ultimaX = 0
@@ -769,7 +882,9 @@ export class EscenaGrafica implements EscenaJuego {
       this.numIndicesCuadro,
       this.texturas
     )
-
+    
+    this.dibujarMensajeCielo3D()
+    
     this.dibujarInterfaz2D()
   }
 

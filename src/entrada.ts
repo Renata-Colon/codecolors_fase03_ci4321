@@ -10,6 +10,7 @@ export class ManejadorEntrada {
   public cambioColorSolicitado = false
   private referenciaEstado!: EstadoJuego
   public alternarTrayectoriaSolicitado = false
+  public alternarMensajeCieloSolicitado = false
 
   constructor() {
     window.addEventListener('keydown', (e) => {
@@ -27,6 +28,7 @@ export class ManejadorEntrada {
         if (e.code === 'Digit2' || e.code === 'Numpad2') if (this.referenciaEstado) this.referenciaEstado.nivelFuerza = 2
         if (e.code === 'Digit3' || e.code === 'Numpad3') if (this.referenciaEstado) this.referenciaEstado.nivelFuerza = 3
         if (e.code === 'KeyT') this.alternarTrayectoriaSolicitado = true
+        if (e.key === '+' || e.code === 'NumpadAdd') { this.alternarMensajeCieloSolicitado = true}
       }
       
       this.teclas[e.code] = true
@@ -35,6 +37,8 @@ export class ManejadorEntrada {
     window.addEventListener('keyup', (e) => {
       this.teclas[e.code] = false
     })
+    
+    
 
     // si el jugador hace clic fuera de la ventana soltamos todas las teclas para que el tanque no se quede yendose solo hacia la pared infinitamente
     window.addEventListener('blur', () => {
