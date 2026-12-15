@@ -1,8 +1,10 @@
+// tipo
+
 import { vec3 } from 'gl-matrix';
 
 export interface PuntaCanon {
-  posicion: [number, number, number]; // punto exacto de la punta del cañon
-  adelante: [number, number, number]; // vector que indica hacia donde esta apuntando el cañon en ese instante, para saber en qué direccion exacta se impulsa la bala
+  posicion: [number, number, number]; // punto exacto de la punta del canon
+  adelante: [number, number, number]; // direccion hacia donde apunta el canon
 }
 
 export interface Objetivo {
@@ -21,11 +23,11 @@ export interface Proyectil {
 
 export interface EstadoJuego {
   desplazamientoX: number; 
-  desplazamientoY: number; // para la caida
-  desplazamientoZ: number; // ahora podemos movernos en z
-  velocidadCaidaY: number; // para la caida
+  desplazamientoY: number; // altura al caer
+  desplazamientoZ: number; // posicion en z
+  velocidadCaidaY: number; // velocidad de caida
   rotacionCuerpo: number;
-  rotacionTorreta: number; // tambien se puede rotar la torreta
+  rotacionTorreta: number; // giro de la torreta
   inclinacionCanon: number;
   nivelFuerza: 1 | 2 | 3;
   puntaje: number;
@@ -33,34 +35,34 @@ export interface EstadoJuego {
   objetivos: Objetivo[];
 }
 
-// Un identificador libre (ej: 'fuego', 'explosion', 'clima', 'magia')
+// nombre del tipo de particula
 export type IdPresetParticula = string;
 
 export interface ConfiguracionEmisor {
   id: IdPresetParticula;
   forma?: 'esfera' | 'anillo';
-  cantidad: number;             // Cuantas particulas salen por emision
-  areaDispersion?: [number, number, number]; //  [anchoX, altoY, largoZ] alrededor del origen
-  zonaExclusion?: [number, number, number, number]; // [minX, maxX, minZ, maxZ] donde NO puede nacer
+  cantidad: number; // cuantas particulas salen cada vez
+  areaDispersion?: [number, number, number]; // tamano del area donde aparecen
+  zonaExclusion?: [number, number, number, number]; // zona donde no pueden aparecer
   vidaMin: number;
   vidaMax: number;
   velocidadMin: number;
   velocidadMax: number;
-  dispersion: number;           // Que tanto se abren en cono (0 = rayo recto, 1 = esfera)
+  dispersion: number; // que tanto se abren al salir
   tamanoInicial: number;
   tamanoFinal: number;
-  // Interruptores de física 
-  gravedad: number;             // Negativo cae (escombros), positivo flota (humo), 0 ingrávido
-  arrastre: number;             // Fricción con el aire (0 a 1, frena la partícula)
-  reboteSuelo: boolean;         // Si rebota al tocar Y <= 0
-  elasticidad: number;          // Qué tanta fuerza conserva al rebotar (ej. 0.5)
-  fuerzaWander: number;         // > 0 activa movimiento errático (ceniza/polvo/luciérnagas)
-  modoSteering: 'ninguno' | 'seek' | 'orbit'; // Comportamiento inteligente
+  // ajustes de fisica
+  gravedad: number; // negativo cae, positivo sube
+  arrastre: number; // frena la particula en el aire
+  reboteSuelo: boolean; // si rebota al tocar el suelo
+  elasticidad: number; // fuerza que conserva al rebotar
+  fuerzaWander: number; // movimiento aleatorio suave
+  modoSteering: 'ninguno' | 'seek' | 'orbit'; // comportamiento de movimiento
 }
 
 export interface Particula {
   activa: boolean;
-  presetId: IdPresetParticula; // qué textura/color/blending ponerle
+  presetId: IdPresetParticula; // estilo visual que usa
   posicion: vec3;
   velocidad: vec3;
   vidaActual: number;
@@ -70,6 +72,6 @@ export interface Particula {
   rotacion: number;
   velocidadRotacion: number;
   anguloWander: number;
-  // Guardamos una referencia a su configuración física para no buscarla en cada frame
+  // referencia a su configuracion fisica
   config: ConfiguracionEmisor; 
 }

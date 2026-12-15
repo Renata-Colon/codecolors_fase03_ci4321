@@ -1,4 +1,6 @@
-// modulo para cargar imagenes como texturas
+//texturas
+
+// carga y crea las texturas del juego
 
 export interface GlifoUV {
   u0: number
@@ -27,7 +29,7 @@ export interface texturasJuego {
   particulaEstrella: WebGLTexture
 }
 
-// funcion auxiliar para subir imagen a la gpu
+// sube una imagen a webgl como textura
 function cargarUnaTextura(gl: WebGL2RenderingContext, url: string, repetir: boolean = true, pixelArt: boolean = false): Promise<WebGLTexture> {
   return new Promise((resolve, reject) => {
     const img = new Image()
@@ -57,7 +59,7 @@ function cargarUnaTextura(gl: WebGL2RenderingContext, url: string, repetir: bool
   })
 }
 
-// detector automatico de cajas de glifos en la imagen de la fuente
+// busca las letras en la imagen de la fuente y guarda sus coordenadas
 function cargarAtlasFuenteDetectado(
   gl: WebGL2RenderingContext,
   url: string
@@ -91,7 +93,7 @@ function cargarAtlasFuenteDetectado(
         return false
       }
 
-      // detectar bandas horizontales de filas de texto
+      // busca las filas donde hay letras
       const bandasY: [number, number][] = []
       let yInicio = -1
       for (let y = 0; y < H; y++) {
@@ -105,7 +107,7 @@ function cargarAtlasFuenteDetectado(
       }
       if (yInicio !== -1 && H - yInicio >= 4) bandasY.push([yInicio, H - 1])
 
-      // detectar cada glifo dentro de cada banda y unir caracteres dobles como comillas
+      // recorta cada letra dentro de cada fila
       const cajas: { x0: number; y0: number; x1: number; y1: number }[] = []
       for (const [by0, by1] of bandasY) {
         const tienePixelEnCol = (x: number): boolean => {
@@ -169,7 +171,7 @@ function cargarAtlasFuenteDetectado(
   })
 }
 
-// antorcha tipo minecraft
+// textura de antorcha estilo pixel art
 function crearTexturaAntorchaMinecraft(gl: WebGL2RenderingContext): WebGLTexture {
   const canvas = document.createElement('canvas')
   canvas.width = 8
@@ -225,7 +227,7 @@ function crearTexturaAntorchaMinecraft(gl: WebGL2RenderingContext): WebGLTexture
   return tex
 }
 
-// textura de llama con los mismos colores de la antorcha para las bolas de fuego moviles
+// textura de fuego para las esferas que se mueven
 function crearTexturaLlamaMinecraft(gl: WebGL2RenderingContext): WebGLTexture {
   const canvas = document.createElement('canvas')
   canvas.width = 8
@@ -268,7 +270,7 @@ function crearTexturaLlamaMinecraft(gl: WebGL2RenderingContext): WebGLTexture {
   return tex
 }
 
-// textura de cruceta de mira con borde negro y centro blanco
+// dibuja la mira en primera persona
 function crearTexturaMira(gl: WebGL2RenderingContext): WebGLTexture {
   const size = 15
   const centro = 7
@@ -350,7 +352,7 @@ function crearTexturaCaparazonCamo(gl: WebGL2RenderingContext): WebGLTexture {
   return tex
 }
 
-// generador procedural de texturas radiales con canal alfa para particulas
+// dibuja las texturas de las particulas usando distancias al centro
 function crearTexturaParticulaRadial(
   gl: WebGL2RenderingContext,
   tipo: 'brasa' | 'humo' | 'escombro' | 'ceniza',
@@ -370,34 +372,33 @@ function crearTexturaParticulaRadial(
 
       let alfa = 0
       if (tipo === 'brasa') {
-        // nucleo brillante con halo suave exponencial
+        // punto brillante con borde difuminado
         const falloff = Math.max(0, 1 - dist)
         alfa = Math.pow(falloff, 2.2)
       } else if (tipo === 'humo') {
-        // cumulo redondeado formado por varias esferas suaves superpuestas
+        // varios circulos juntos para formar una nube
         const lobulos: [number, number, number][] = [
-          [0.0, 0.0, 0.72],    // centro principal grande
-          [-0.28, 0.14, 0.48], // bolita superior izquierda
-          [0.26, 0.18, 0.45],  // bolita superior derecha
-          [-0.22, -0.22, 0.46],// bolita inferior izquierda
-          [0.24, -0.18, 0.50], // bolita inferior derecha
+          [0.0, 0.0, 0.72],
+          [-0.28, 0.14, 0.48],
+          [0.26, 0.18, 0.45],
+          [-0.22, -0.22, 0.46],
+          [0.24, -0.18, 0.50],
         ]
 
         let maxAlfa = 0
         for (const [cx, cy, radio] of lobulos) {
           const d = Math.hypot(dx - cx, dy - cy)
           const falloff = Math.max(0, 1 - d / radio)
-          // smoothstep cubico para bordes bien redondos y esponjosos
           const a = falloff * falloff * (3 - 2 * falloff)
           if (a > maxAlfa) maxAlfa = a
         }
         alfa = maxAlfa
       } else if (tipo === 'escombro') {
-        // poligono irregular rocoso con bordes nitidos
+        // forma irregular como piedra
         const radioRoca = 0.72 + 0.18 * Math.sin(angulo * 5 + 0.8) + 0.10 * Math.cos(angulo * 3)
         alfa = dist <= radioRoca ? 1.0 : 0.0
       } else {
-        // ceniza volcanica tipo copo suave
+        // punto suave para ceniza
         const falloff = Math.max(0, 1 - dist)
         alfa = Math.pow(falloff, 1.5)
       }
@@ -423,8 +424,7 @@ function crearTexturaParticulaEstrella(gl: WebGL2RenderingContext, tam: number =
   const datos = new Uint8Array(tam * tam * 4)
   const centro = (tam - 1) / 2
 
-  // Dibujaremos una estrella brillante de 4 puntas principales
-  // con puntas secundarias o un resplandor suave en el centro
+  // dibuja una estrella de 4 puntas con brillo en el centro
   for (let y = 0; y < tam; y++) {
     for (let x = 0; x < tam; x++) {
       const dx = (x - centro) / centro
@@ -437,27 +437,24 @@ function crearTexturaParticulaEstrella(gl: WebGL2RenderingContext, tam: number =
         continue
       }
 
-      // Ecuación para un destello / estrella de 4 puntas:
-      // Las puntas se extienden a lo largo de los ejes X e Y
       const absX = Math.abs(dx)
       const absY = Math.abs(dy)
 
-      // Astroid / superelipse invertida para formar puntas cóncavas
       const factorForma = Math.pow(absX, 0.55) + Math.pow(absY, 0.55)
       let alfa = Math.max(0, 1.0 - factorForma)
 
-      // Núcleo central brillante
+      // centro mas brillante
       const nucleo = Math.max(0, 1.0 - dist * 3.0)
       alfa = Math.max(alfa, nucleo)
 
-      // Un toque de resplandor difuso alrededor
+      // brillo suave alrededor
       const brilloDifuso = Math.pow(Math.max(0, 1.0 - dist), 3.5) * 0.4
       alfa = Math.min(1.0, alfa + brilloDifuso)
 
-      datos[idx] = 255     // R
-      datos[idx + 1] = 255 // G
-      datos[idx + 2] = 255 // B
-      datos[idx + 3] = Math.round(alfa * 255) // A
+      datos[idx] = 255
+      datos[idx + 1] = 255
+      datos[idx + 2] = 255
+      datos[idx + 3] = Math.round(alfa * 255)
     }
   }
 
@@ -470,7 +467,7 @@ function crearTexturaParticulaEstrella(gl: WebGL2RenderingContext, tam: number =
   return tex
 }
 
-// funcion principal para cargar todas las texturas
+// carga todas las texturas del juego
 export async function cargarTexturas(gl: WebGL2RenderingContext): Promise<texturasJuego> {
   const suelo = await cargarUnaTextura(gl, '/texturas/perlin-noise.jpg', true)
   const marLava = await cargarUnaTextura(gl, '/texturas/fuego.jpg', true)

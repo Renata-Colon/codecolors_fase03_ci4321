@@ -14,10 +14,10 @@ export class ManejadorEntrada {
 
   constructor() {
     window.addEventListener('keydown', (e) => {
-      // evita scroll en la pagina tanto con space como con las teclas que tienen flechas
+      // evita que se mueva la pagina con space o las flechas
       if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault()
       
-      // acciones de pulsacion unica
+      // teclas de un solo toque
       if (!e.repeat) {
         if (e.code === 'Space') this.disparoSolicitado = true
         if (e.code === 'KeyF') this.cambioFuerzaSolicitado = true
@@ -38,9 +38,7 @@ export class ManejadorEntrada {
       this.teclas[e.code] = false
     })
     
-    
-
-    // si el jugador hace clic fuera de la ventana soltamos todas las teclas para que el tanque no se quede yendose solo hacia la pared infinitamente
+    // limpia las teclas si se pierde el foco de la ventana
     window.addEventListener('blur', () => {
       this.teclas = {}
     })
@@ -58,7 +56,7 @@ export class ManejadorEntrada {
     const VELOCIDAD_MOVIMIENTO = 6
     const VELOCIDAD_GIRO_CUERPO = 90
 
-    // base del vehiculo wasd traslacion en x y z
+    // giro del cuerpo del tanque con a y d
     if (this.teclas['KeyA']) {
       this.referenciaEstado.rotacionCuerpo += VELOCIDAD_GIRO_CUERPO * dt
     }
@@ -66,7 +64,7 @@ export class ManejadorEntrada {
       this.referenciaEstado.rotacionCuerpo -= VELOCIDAD_GIRO_CUERPO * dt
     }
 
-    // w y s para avanzar y retroceder en el eje z
+    // avanzar y retroceder con w y s
     const rotRad = this.referenciaEstado.rotacionCuerpo * (Math.PI / 180)
     const adelanteX = -Math.sin(rotRad)
     const adelanteZ = -Math.cos(rotRad)
@@ -80,7 +78,7 @@ export class ManejadorEntrada {
       this.referenciaEstado.desplazamientoZ -= adelanteZ * VELOCIDAD_MOVIMIENTO * dt
     }
 
-    // cabeza y torreta con flechas izquierda y derecha para rotacion en y
+    // giro de la torreta con flechas izquierda y derecha
     if (this.teclas['ArrowLeft']) {
       this.referenciaEstado.rotacionTorreta += VELOCIDAD_GIRO_TORRETA * dt
     }
@@ -88,7 +86,7 @@ export class ManejadorEntrada {
       this.referenciaEstado.rotacionTorreta -= VELOCIDAD_GIRO_TORRETA * dt
     }
 
-    // inclinacion del cañon con flechas arriba y abajo para rotacion en x
+    // inclinacion del canon con flechas arriba y abajo
     if (this.teclas['ArrowUp']) {
       this.referenciaEstado.inclinacionCanon = Math.min(89.9, this.referenciaEstado.inclinacionCanon + VELOCIDAD_INCLINACION * dt)
     }
@@ -96,7 +94,7 @@ export class ManejadorEntrada {
       this.referenciaEstado.inclinacionCanon = Math.max(5, this.referenciaEstado.inclinacionCanon - VELOCIDAD_INCLINACION * dt)
     }
 
-    // alternar fuerza con la tecla f
+    // cambia la fuerza con la tecla f
     if (this.cambioFuerzaSolicitado) {
       if (this.referenciaEstado.nivelFuerza === 1) {
         this.referenciaEstado.nivelFuerza = 2

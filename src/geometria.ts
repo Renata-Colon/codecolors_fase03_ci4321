@@ -1,6 +1,6 @@
-// geometria del juego con coordenadas de textura y vectores normales
+// geometria del juego
 
-// calcula normales suaves por vertice a partir de triangulos indexados
+// calcula normales suaves por vertice
 function calcularNormalesSuaves(posiciones: Float32Array, indices: Uint16Array): Float32Array {
   const normales = new Float32Array(posiciones.length)
 
@@ -50,7 +50,7 @@ function calcularNormalesSuaves(posiciones: Float32Array, indices: Uint16Array):
   return normales
 }
 
-// suelo con uvs para repetir textura y normales hacia arriba
+// plataforma del suelo con uvs repetidas
 export function crearSuelo() {
   const posiciones = new Float32Array([
     -15.0, 0.0,  15.0,   15.0, 0.0,  15.0,   15.0, 0.0, -15.0,
@@ -104,7 +104,7 @@ export function crearBordesSuelo() {
   return { posiciones, normales, uvs, indices, numIndices: indices.length }
 }
 
-// rueda con eje en x para que gire al rodar
+// rueda orientada sobre el eje x
 export function crearRueda(radio: number = 0.35, ancho: number = 0.25, segmentos: number = 16) {
   const posiciones: number[] = []
   const normales: number[] = []
@@ -150,7 +150,7 @@ export function crearRueda(radio: number = 0.35, ancho: number = 0.25, segmentos
   return { posiciones: new Float32Array(posiciones), normales: new Float32Array(normales), uvs: new Float32Array(uvs), indices: new Uint16Array(indices), numIndices: indices.length }
 }
 
-// pequeña rayita blanca para ver la rotacion de la rueda
+// marca blanca para notar cuando gira la rueda
 export function crearRayitaRueda() {
   const radio = 0.08
   const largo = 0.30
@@ -177,7 +177,7 @@ export function crearRayitaRueda() {
   return { posiciones: new Float32Array(posiciones), normales: new Float32Array(normales), uvs: new Float32Array(uvs), indices: new Uint16Array(indices), numIndices: indices.length }
 }
 
-// caparazon cupula verde con base cerrada y normales apuntando hacia afuera
+// cupula del caparazon con base cerrada
 export function crearCaparazon(radio: number = 1.2, segmentos: number = 20) {
   const posiciones: number[] = []
   const normales: number[] = []
@@ -196,7 +196,7 @@ export function crearCaparazon(radio: number = 1.2, segmentos: number = 20) {
       const z = Math.sin(phi) * sinTheta * radio
       posiciones.push(x, y, z)
 
-      // normal corregida por el achatamiento vertical del elipsoide
+      // ajusta la normal por la escala en y
       const nx = (Math.cos(phi) * sinTheta) / radio
       const ny = cosTheta / altoCaparazon
       const nz = (Math.sin(phi) * sinTheta) / radio
@@ -232,7 +232,7 @@ export function crearCaparazon(radio: number = 1.2, segmentos: number = 20) {
   return { posiciones: new Float32Array(posiciones), normales: new Float32Array(normales), uvs: new Float32Array(uvs), indices: new Uint16Array(indices), numIndices: indices.length }
 }
 
-// puas conos para el caparazon
+// conos de las puas del caparazon
 export function crearPua(radioBase: number = 0.15, altura: number = 0.4, segmentos: number = 8) {
   const posiciones: number[] = []
   const normales: number[] = []
@@ -265,7 +265,7 @@ export function crearPua(radioBase: number = 0.15, altura: number = 0.4, segment
   return { posiciones: new Float32Array(posiciones), normales: new Float32Array(normales), uvs: new Float32Array(uvs), indices: new Uint16Array(indices), numIndices: indices.length }
 }
 
-// borde crema del caparazon
+// aro inferior del caparazon
 export function crearBordeCaparazon(radioMayor: number = 1.25, radioMenor: number = 0.22, segmentos: number = 24) {
   const posiciones: number[] = []
   const normales: number[] = []
@@ -304,7 +304,7 @@ export function crearBordeCaparazon(radioMayor: number = 1.25, radioMenor: numbe
   return { posiciones: new Float32Array(posiciones), normales: new Float32Array(normales), uvs: new Float32Array(uvs), indices: new Uint16Array(indices), numIndices: indices.length }
 }
 
-// boca negra achatada
+// apertura frontal del canon
 export function crearBoca(radio: number = 0.55) {
   const esfera = crearEsfera(radio, 16, 16)
   const posiciones = new Float32Array(esfera.posiciones.length)
@@ -325,7 +325,7 @@ export function crearBoca(radio: number = 0.55) {
   return { posiciones, normales, uvs: esfera.uvs, indices: esfera.indices, numIndices: esfera.numIndices }
 }
 
-// cuadro generico para ui y billboards
+// plano cuadrado para interfaz y particulas
 export function crearCuadro(ancho: number = 1, alto: number = 1) {
   const w = ancho / 2
   const h = alto / 2
@@ -345,7 +345,7 @@ export function crearCuadro(ancho: number = 1, alto: number = 1) {
   return { posiciones, normales, uvs, indices, numIndices: indices.length }
 }
 
-// cañon cilindro con tapas y normales apuntando hacia afuera
+// cilindro del canon con tapas
 export function crearCanon() {
   const radio = 0.2, largo = 2.0, segmentos = 16 
   const posiciones: number[] = []
@@ -394,7 +394,7 @@ export function crearCanon() {
   return { posiciones: new Float32Array(posiciones), normales: new Float32Array(normales), uvs: new Float32Array(uvs), indices: new Uint16Array(indices), numIndices: indices.length }
 }
 
-// esfera completa para balas y objetivos
+// esfera para proyectiles y objetivos
 export function crearEsfera(radio: number, segmentosLat: number = 16, segmentosLong: number = 16) {
   const posiciones: number[] = []
   const normales: number[] = []
@@ -426,7 +426,7 @@ export function crearEsfera(radio: number, segmentosLat: number = 16, segmentosL
   return { posiciones: new Float32Array(posiciones), normales: new Float32Array(normales), uvs: new Float32Array(uvs), indices: new Uint16Array(indices), numIndices: indices.length }
 }
 
-// barra del indicador de fuerza
+// barra inclinada para el hud
 export function crearBarraIndicador() {
   const w = 0.8, h = 0.15, skew = 0.2 
   const offset = skew / 2 
@@ -443,7 +443,7 @@ export function crearBarraIndicador() {
   return { posiciones, normales, uvs, indices, numIndices: indices.length }
 }
 
-// montaña cono redondeado con 16 lados
+// cono de montana para el fondo
 export function crearMontana() {
   const base = 4.0
   const alto = 5.0
@@ -487,7 +487,7 @@ export function crearMontana() {
   return { posiciones: new Float32Array(posiciones), normales: new Float32Array(normales), uvs: new Float32Array(uvs), indices: new Uint16Array(indices), numIndices: indices.length }
 }
 
-// caja con pivote en la base para postes de antorcha 
+// caja con base en y = 0
 export function crearCaja(ancho: number, alto: number, profundo: number) {
   const x = ancho / 2
   const z = profundo / 2

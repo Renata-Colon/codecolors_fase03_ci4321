@@ -77,6 +77,9 @@ export class EscenaGrafica implements EscenaJuego {
   private camaraActual: modoCamara = 'tercera'
   private mostrarMensajeCielo = false
 
+  // desplazamiento hacia atras del canon al disparar
+  private retrocesoCanon = 0
+
   // 0 es verde original, 1 es textura camuflaje procedural, 2 es bowser volcanico
   private modoAspectoCaparazon: 0 | 1 | 2 = 0
 
@@ -153,6 +156,11 @@ export class EscenaGrafica implements EscenaJuego {
   
   public alternarMensajeCielo(): void {
     this.mostrarMensajeCielo = !this.mostrarMensajeCielo
+  }
+
+  // activar el retroceso visual del canon cuando dispara
+  public activarRetrocesoCanon(): void {
+    this.retrocesoCanon = 0.45
   }
   
   private dibujarMensajeCielo3D(): void {
@@ -295,6 +303,11 @@ export class EscenaGrafica implements EscenaJuego {
         esfera.pos[2] = -limiteSuelo
         esfera.dirZ = 1
       }
+    }
+
+    // recuperar suavemente el retroceso del canon hacia su posicion normal
+    if (this.retrocesoCanon > 0) {
+      this.retrocesoCanon = Math.max(0, this.retrocesoCanon - dt * 2.2)
     }
   }
 
@@ -478,6 +491,8 @@ export class EscenaGrafica implements EscenaJuego {
     
     mat4.copy(this.modelElevacion, this.modelBoca)
     mat4.rotateX(this.modelElevacion, this.modelElevacion, this.inclinacionCanonRad)
+    // retroceso del canon sobre su eje local z cuando dispara
+    mat4.translate(this.modelElevacion, this.modelElevacion, [0, 0, this.retrocesoCanon])
   }
 
   private dibujarPua(latDeg: number, lonDeg: number, escala: number = 1): void {
@@ -663,12 +678,13 @@ export class EscenaGrafica implements EscenaJuego {
     this.gl.depthMask(true)
     this.gl.enable(this.gl.CULL_FACE)
 
-    // mar de lava inferior emisivo
+    // mar de lava inferior emisivo con pulso de brillo sincronizado
     this.fijarModelo(mat4.create())
     this.ff.enable('texture2D')
     this.gl.activeTexture(this.gl.TEXTURE0)
     this.gl.bindTexture(this.gl.TEXTURE_2D, this.texturas?.marLava || null)
-    this.ff.setColor([1, 1, 1])
+    const brilloLava = 0.88 + 0.12 * Math.sin(performance.now() * 0.0025)
+    this.ff.setColor([1.0, brilloLava, brilloLava * 0.85])
     this.gl.bindVertexArray(this.vaoMarLava)
     this.ff.drawElements(this.gl.TRIANGLES, this.numIndicesMarLava, this.gl.UNSIGNED_SHORT, 0)
     this.sinTextura()
@@ -1065,3 +1081,4 @@ export class EscenaGrafica implements EscenaJuego {
     this.gl.enable(this.gl.CULL_FACE)
   }
 }
+  

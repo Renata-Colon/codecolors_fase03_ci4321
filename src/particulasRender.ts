@@ -1,3 +1,5 @@
+// particulas render
+
 import { mat3, mat4, vec4 } from 'gl-matrix'
 import { Particula } from './tipos'
 import { texturasJuego } from './texturas'
@@ -18,9 +20,9 @@ export interface PresetVisualParticula {
   easingAlfa: (t: number) => number
 }
 
-// presets visuales por cada familia de particulas
+// estilos visuales para cada tipo de particula
 export const PRESETS_VISUALES: Record<string, PresetVisualParticula> = {
-  // familia 1: rafagas balisticas / brasas de fuego al disparar
+  // chispas al disparar
   brasas: {
     texturaKey: 'particulaBrasa',
     blending: 'aditivo',
@@ -29,16 +31,16 @@ export const PRESETS_VISUALES: Record<string, PresetVisualParticula> = {
     easingTamano: easeOutBack,
     easingAlfa: easeInOutQuad,
   },
-  // familia 2: fluidos y gases / humo ascendente del canon o lava
+  // humo del canon y de la lava
   humo: {
     texturaKey: 'particulaHumo',
     blending: 'normal',
-    colorInicio: vec4.fromValues(0.75, 0.72, 0.70, 0.55), // Mas suave para parecer nube
-    colorFin: vec4.fromValues(0.35, 0.32, 0.32, 0.0),    // Se disipa a 0.0
+    colorInicio: vec4.fromValues(0.75, 0.72, 0.70, 0.55),
+    colorFin: vec4.fromValues(0.35, 0.32, 0.32, 0.0),
     easingTamano: easeOutCubic,
     easingAlfa: easeInOutQuad,
   },
-  // familia 3: escombros y fragmentos al destruir objetivos
+  // pedazos al destruir un objetivo
   escombros: {
     texturaKey: 'particulaEscombro',
     blending: 'normal',
@@ -47,25 +49,25 @@ export const PRESETS_VISUALES: Record<string, PresetVisualParticula> = {
     easingTamano: easeOutCubic,
     easingAlfa: easeInOutQuad,
   },
-  // escombros objetivo morado [0.5, 0.1, 0.6] + proyectil azul [0.3, 0.7, 1.0]
+  // escombros para los objetivos morados
   escombrosMorado: {
     texturaKey: 'particulaEscombro',
     blending: 'normal',
-    colorInicio: vec4.fromValues(0.45, 0.42, 0.85, 1.0), // Mezcla violeta-azul brillante
-    colorFin: vec4.fromValues(0.22, 0.12, 0.45, 0.0),    // Se oscurece al desvanecerse
+    colorInicio: vec4.fromValues(0.45, 0.42, 0.85, 1.0),
+    colorFin: vec4.fromValues(0.22, 0.12, 0.45, 0.0),
     easingTamano: easeOutCubic,
     easingAlfa: easeInOutQuad,
   },
-  // escombros objetivo verde [0.1, 0.8, 0.2] + proyectil azul [0.3, 0.7, 1.0]
+  // escombros para los objetivos verdes
   escombrosVerde: {
     texturaKey: 'particulaEscombro',
     blending: 'normal',
-    colorInicio: vec4.fromValues(0.20, 0.78, 0.62, 1.0), // Mezcla turquesa/aguamarina
+    colorInicio: vec4.fromValues(0.20, 0.78, 0.62, 1.0),
     colorFin: vec4.fromValues(0.08, 0.35, 0.30, 0.0),
     easingTamano: easeOutCubic,
     easingAlfa: easeInOutQuad,
   },
-  // familia 4: clima ambiental continuo / ceniza volcanica con wander
+  // ceniza flotando sobre la lava
   ceniza: {
     texturaKey: 'particulaCeniza',
     blending: 'aditivo',
@@ -74,12 +76,12 @@ export const PRESETS_VISUALES: Record<string, PresetVisualParticula> = {
     easingTamano: easeInOutQuad,
     easingAlfa: easeInOutQuad,
   },
-  // extra para steering seek/orbit (energia magica alrededor de objetivos)
+  // estrellas girando alrededor de los objetivos
   magia: {
     texturaKey: 'particulaEstrella',
     blending: 'aditivo',
-    colorInicio: vec4.fromValues(1.0, 0.95, 0.35, 1.0),// Amarillo oro brillante
-    colorFin: vec4.fromValues(0.3, 0.85, 1.0, 0.0),// Cian / destello cósmico al final
+    colorInicio: vec4.fromValues(1.0, 0.95, 0.35, 1.0),
+    colorFin: vec4.fromValues(0.3, 0.85, 1.0, 0.0),
     easingTamano: easeOutBack,
     easingAlfa: easeInOutQuad,
   },
@@ -87,8 +89,28 @@ export const PRESETS_VISUALES: Record<string, PresetVisualParticula> = {
   estelaRoja: {
     texturaKey: 'particulaBrasa',
     blending: 'aditivo',
-    colorInicio: vec4.fromValues(1.0, 0.20, 0.03, 0.85), // Rojo vivo desde que nace
-    colorFin: vec4.fromValues(0.80, 0.01, 0.0, 0.0),     // Rojo carmesí al desvanecerse
+    colorInicio: vec4.fromValues(1.0, 0.20, 0.03, 0.85),
+    colorFin: vec4.fromValues(0.80, 0.01, 0.0, 0.0),
+    easingTamano: easeOutBack,
+    easingAlfa: easeInOutQuad,
+  },
+
+  // rastro celeste de la bala en el aire
+  estelaProyectil: {
+    texturaKey: 'particulaBrasa',
+    blending: 'aditivo',
+    colorInicio: vec4.fromValues(0.45, 0.85, 1.0, 0.9),
+    colorFin: vec4.fromValues(0.1, 0.4, 1.0, 0.0),
+    easingTamano: easeOutCubic,
+    easingAlfa: easeInOutQuad,
+  },
+
+  // burbujas cuando el tanque cae a la lava
+  burbujasLava: {
+    texturaKey: 'particulaBrasa',
+    blending: 'aditivo',
+    colorInicio: vec4.fromValues(1.0, 0.85, 0.25, 1.0),
+    colorFin: vec4.fromValues(1.0, 0.2, 0.0, 0.0),
     easingTamano: easeOutBack,
     easingAlfa: easeInOutQuad,
   },
@@ -151,7 +173,7 @@ export class RenderizadorParticulas {
   ): void {
     if (!vaoQuad || particulas.length === 0) return
 
-    // 1. filtrar activas y calcular profundidad en espacio de camara (painter's algorithm)
+    // filtra las particulas activas y calcula su profundidad
     this.activasOrdenadas.length = 0
     for (let i = 0; i < particulas.length; i++) {
       const p = particulas[i]
@@ -166,10 +188,10 @@ export class RenderizadorParticulas {
 
     if (this.activasOrdenadas.length === 0) return
 
-    // ordenar de mas lejana (z mas negativo) a mas cercana
+    // ordena de atras hacia adelante
     this.activasOrdenadas.sort((a, b) => a.profundidad - b.profundidad)
 
-    // 2. extraer ejes right, up y forward de la matriz de vista para billboard esferico
+    // ejes de la camara para orientar los billboards
     const rightX = matrizVista[0]
     const rightY = matrizVista[4]
     const rightZ = matrizVista[8]
@@ -182,7 +204,7 @@ export class RenderizadorParticulas {
     const fwdY = matrizVista[6]
     const fwdZ = matrizVista[10]
 
-    // 3. preparar estado WebGL
+    // configura webgl para dibujar transparencias
     this.ff.disable('lighting')
     this.gl.disable(this.gl.CULL_FACE)
     this.gl.enable(this.gl.BLEND)
@@ -197,7 +219,7 @@ export class RenderizadorParticulas {
       const preset = PRESETS_VISUALES[p.presetId] || PRESET_DEFECTO
       const t = Math.max(0, Math.min(1, p.vidaActual / Math.max(0.0001, p.vidaMaxima)))
 
-      // cambiar modo de blending solo cuando cambia el tipo de particula
+      // cambia el tipo de mezcla solo si es distinto al anterior
       if (preset.blending !== modoBlendingActual) {
         modoBlendingActual = preset.blending
         if (modoBlendingActual === 'aditivo') {
@@ -207,7 +229,7 @@ export class RenderizadorParticulas {
         }
       }
 
-      // enlazar textura solo cuando cambia
+      // cambia la textura solo si es distinta a la anterior
       const texDeseada = texturas ? texturas[preset.texturaKey] : null
       if (texDeseada !== texturaActual) {
         texturaActual = texDeseada
@@ -220,15 +242,15 @@ export class RenderizadorParticulas {
         }
       }
 
-      // interpolacion no lineal de tamano y color/alfa (escalado 2.2x para buena visibilidad)
+      // interpola el tamano y el color segun el tiempo de vida
       const tamano = interpolarEscalar(p.tamanoInicial, p.tamanoFinal, t, preset.easingTamano) * 2.2
       interpolarColorRGBA(this.colorActual, preset.colorInicio, preset.colorFin, t, preset.easingAlfa)
 
-      // fade suave al nacer (primer 12% de vida) para evitar aparicion brusca
+      // aparicion suave al inicio
       const fadeEntrada = t < 0.12 ? easeInOutQuad(t / 0.12) : 1.0
       const alfaFinal = this.colorActual[3] * fadeEntrada
 
-      // construir matriz de billboard esferico completo (mira a la camara en los 3 ejes)
+      // arma la matriz mirando siempre a la camara
       mat4.identity(this.modelMatrix)
       this.modelMatrix[0] = rightX * tamano
       this.modelMatrix[1] = rightY * tamano
@@ -250,7 +272,7 @@ export class RenderizadorParticulas {
       mat3.normalFromMat4(this.normalMatrix, this.modelMatrix)
       this.ff.setNormalMatrix(this.normalMatrix)
 
-      // en blending aditivo multiplicamos RGB por alfaFinal para garantizar desvanecimiento total
+      // multiplica rgb por el alfa en modo aditivo para que se apague bien
       if (modoBlendingActual === 'aditivo') {
         this.ff.setColor([
           this.colorActual[0] * alfaFinal,
@@ -270,7 +292,7 @@ export class RenderizadorParticulas {
       this.ff.drawElements(this.gl.TRIANGLES, numIndices, this.gl.UNSIGNED_SHORT, 0)
     }
 
-    // 4. restaurar estado limpio para la interfaz 2D
+    // restaura el estado de webgl
     this.ff.disable('texture2D')
     this.gl.activeTexture(this.gl.TEXTURE0)
     this.gl.bindTexture(this.gl.TEXTURE_2D, null)

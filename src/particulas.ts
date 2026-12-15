@@ -1,10 +1,12 @@
+// particulas
+
 import { vec3 } from 'gl-matrix';
 import { ConfiguracionEmisor, Particula } from './tipos';
 
 export class SistemaParticulas {
   public pool: Particula[] = [];
   private capacidadMaxima: number;
-  public puntoObjetivoSteering: vec3 = vec3.fromValues(0, 2, 0); // Punto hacia donde hacen seek/orbit
+  public puntoObjetivoSteering: vec3 = vec3.fromValues(0, 2, 0); // punto hacia donde van las particulas
 
   constructor(capacidadMaxima: number = 2000) {
     this.capacidadMaxima = capacidadMaxima;
@@ -12,7 +14,7 @@ export class SistemaParticulas {
   }
 
   private inicializarPool(): void {
-    // Creamos un preset vacío por defecto para inicializar las partículas del pool
+    // configuracion por defecto para llenar el pool al inicio
     const configDummy: ConfiguracionEmisor = {
       id: 'default',
       cantidad: 1,
@@ -49,14 +51,14 @@ export class SistemaParticulas {
     }
   }
 
-  // Un solo método para emitir CUALQUIER efecto
+  // lanza particulas segun la configuracion que se le pase
   public emitir(
     config: ConfiguracionEmisor,
     origen: vec3 | [number, number, number],
     direccion: vec3 | [number, number, number] = [0, 1, 0]
   ): void {
     for (let c = 0; c < config.cantidad; c++) {
-      // 1. Calculamos primero la posición y verificamos exclusión ANTES de tocar el pool
+      // calcula la posicion inicial y revisa si cae en zona excluida
       let x = origen[0];
       let y = origen[1];
       let z = origen[2];
@@ -69,12 +71,12 @@ export class SistemaParticulas {
         if (config.zonaExclusion) {
           const [minX, maxX, minZ, maxZ] = config.zonaExclusion;
           if (x >= minX && x <= maxX && z >= minZ && z <= maxZ) {
-            continue; // Descartamos sin gastar una partícula del pool
+            continue; // no crea la particula si cae dentro de la plataforma
           }
         }
       }
 
-      // 2. Ahora sí buscamos una partícula libre y la activamos
+      // busca una particula libre en el pool
       const p = this.pool.find((particula) => !particula.activa);
       if (!p) break;
 
@@ -89,7 +91,7 @@ export class SistemaParticulas {
       vec3.set(p.posicion, x, y, z);
       (p as any).centroOrbit = vec3.fromValues(origen[0], origen[1], origen[2]);
 
-      // 3. Dirección + dispersión aleatoria segura (evitando NaN)
+      // calcula la velocidad y dispersion inicial
       const rapidez = config.velocidadMin + Math.random() * (config.velocidadMax - config.velocidadMin);
       vec3.set(
         p.velocidad,
@@ -99,16 +101,15 @@ export class SistemaParticulas {
       );
       
       if (config.forma === 'anillo') {
-        // Distribución uniforme en 360° en el plano horizontal (X, Z)
+        // reparte las particulas en circulo
         const angulo = (c / config.cantidad) * Math.PI * 2;
         vec3.set(
           p.velocidad,
           Math.cos(angulo) * rapidez,
-          0, // Empieza plano en el cielo y luego cae por gravedad
+          0,
           Math.sin(angulo) * rapidez
         );
       } else {
-        // Comportamiento original para otros efectos
         vec3.set(
           p.velocidad,
           direccion[0] + (Math.random() - 0.5) * config.dispersion,
@@ -140,30 +141,30 @@ export class SistemaParticulas {
 
       const cfg = p.config;
 
-      // 1. Gravedad o Flotación (negativo = cae, positivo = sube)
+      // gravedad o flotacion
       p.velocidad[1] += cfg.gravedad * dt;
 
-      // 2. Arrastre / Fricción del aire
+      // resistencia del aire
       if (cfg.arrastre > 0) {
         vec3.scale(p.velocidad, p.velocidad, 1 - cfg.arrastre * dt);
       }
 
-      // 3. Steering Behavior: Wander (deriva suave)
+      // movimiento aleatorio suave
       if (cfg.fuerzaWander > 0) {
         p.anguloWander += (Math.random() - 0.5) * 4 * dt;
         p.velocidad[0] += Math.cos(p.anguloWander) * cfg.fuerzaWander * dt;
         p.velocidad[2] += Math.sin(p.anguloWander) * cfg.fuerzaWander * dt;
       }
 
-      // 4. Steering Behavior: Seek u Orbit
+      // movimiento hacia un punto o en orbita
       if (cfg.modoSteering !== 'ninguno') {
         this.aplicarSteering(p, dt);
       }
 
-      // 5. Mover partícula
+      // actualiza posicion
       vec3.scaleAndAdd(p.posicion, p.posicion, p.velocidad, dt);
 
-      // 6. Rebote en el suelo
+      // rebote contra el suelo
       if (cfg.reboteSuelo && p.posicion[1] <= 0) {
         p.posicion[1] = 0;
         p.velocidad[1] = -p.velocidad[1] * cfg.elasticidad;
@@ -197,7 +198,7 @@ export const PRESET_CENIZA_LAVA: ConfiguracionEmisor = {
   id: 'ceniza',
   cantidad: 2,
   areaDispersion: [55, 0.2, 55],
-  zonaExclusion: [-15.5, 15.5, -15.5, 15.5], // No nace debajo de la plataforma de piedra
+  zonaExclusion: [-15.5, 15.5, -15.5, 15.5], // evita que salgan cenizas debajo de la plataforma
   vidaMin: 5.0,
   vidaMax: 9.0,
   velocidadMin: 0.3,
@@ -234,7 +235,7 @@ export const PRESET_BRASAS_DISPARO: ConfiguracionEmisor = {
 export const PRESET_HUMO_DISPARO: ConfiguracionEmisor = {
   id: 'humo',
   cantidad: 3,
-  areaDispersion: [0.3, 0.3, 0.3], // evita que las 3 nazcan exactamente en el mismo pixel
+  areaDispersion: [0.3, 0.3, 0.3], // separa un poco el origen de las 3 nubes
   vidaMin: 1.2,
   vidaMax: 1.8,
   velocidadMin: 1.2,
@@ -251,19 +252,19 @@ export const PRESET_HUMO_DISPARO: ConfiguracionEmisor = {
 };
 
 export const PRESET_ESCOMBROS: ConfiguracionEmisor = {
-  id: 'escombros', // Coincide con PRESETS_VISUALES.escombros
+  id: 'escombros',
   cantidad: 28,
-  areaDispersion: [0.6, 0.6, 0.6], // Nacen distribuidos dentro del volumen de la esfera
+  areaDispersion: [0.6, 0.6, 0.6],
   vidaMin: 2.0,
   vidaMax: 3.0,
   velocidadMin: 4.5,
   velocidadMax: 10.5,
-  dispersion: 2.0, // Explotan en todas direcciones (360 grados)
+  dispersion: 2.0, // salen en todas direcciones
   tamanoInicial: 0.22,
   tamanoFinal: 0.08,
-  gravedad: -16.0, // Caen con fuerza hacia la plataforma
+  gravedad: -16.0,
   arrastre: 0.35,
-  reboteSuelo: true, // Rebotan al tocar y = 0 (Tarea 5)
+  reboteSuelo: true,
   elasticidad: 0.45,
   fuerzaWander: 0,
   modoSteering: 'ninguno',
@@ -280,7 +281,7 @@ export const PRESET_HUMO_IMPACTO: ConfiguracionEmisor = {
   dispersion: 1.5,
   tamanoInicial: 0.45,
   tamanoFinal: 1.4,
-  gravedad: 0.9, // Flota hacia arriba
+  gravedad: 0.9, // sube flotando
   arrastre: 2.0,
   reboteSuelo: false,
   elasticidad: 0,
@@ -289,7 +290,7 @@ export const PRESET_HUMO_IMPACTO: ConfiguracionEmisor = {
 };
 
 export const PRESET_MAGIA: ConfiguracionEmisor = {
-  id: 'magia', // Conecta con PRESETS_VISUALES.magia en particulasRender.ts
+  id: 'magia',
   cantidad: 2,
   areaDispersion: [1.8, 1.8, 1.8], 
   vidaMin: 0.9,
@@ -299,69 +300,68 @@ export const PRESET_MAGIA: ConfiguracionEmisor = {
   dispersion: 1.2,
   tamanoInicial: 0.38,
   tamanoFinal: 0.06,
-  gravedad: 0.35, // Ligera flotación
-  arrastre: 1.0, // Evita que salgan disparadas fuera de órbita
+  gravedad: 0.35,
+  arrastre: 1.0,
   reboteSuelo: false,
   elasticidad: 0,
   fuerzaWander: 1.5,
-  modoSteering: 'orbit', // Usa 'orbit' para rodear el objetivo o 'seek' para atraerlas
+  modoSteering: 'orbit', // gira alrededor del objetivo
 };
 
 export const PRESET_MAGIA_EXPLOSION: ConfiguracionEmisor = {
   id: 'magia', 
-  cantidad: 35, // Ráfaga abundante de estrellas al explotar
+  cantidad: 35,
   areaDispersion: [0.6, 0.6, 0.6],
   vidaMin: 2.0,
   vidaMax: 3.0,
   velocidadMin: 4.0,
-  velocidadMax: 9.5, // Salen disparadas con fuerza igual que los fragmentos
-  dispersion: 2.0, // Explosión esférica en 360 grados
+  velocidadMax: 9.5,
+  dispersion: 2.0,
   tamanoInicial: 0.42,
   tamanoFinal: 0.04,
-  gravedad: -4.0, // Caen suavemente o flotan un poco más que los escombros
-  arrastre: 1.4, // Frenan en el aire dando efecto de polvo estelar suspendido
+  gravedad: -4.0,
+  arrastre: 1.4,
   reboteSuelo: true,
   elasticidad: 0.5,
-  fuerzaWander: 2.0, // Pequeño zig-zag mágico mientras se dispersan
-  modoSteering: 'ninguno', // 'ninguno' para que no orbiten, sino que escapen
+  fuerzaWander: 2.0,
+  modoSteering: 'ninguno',
 }
 
 export const PRESET_ESTELA_ESFERA: ConfiguracionEmisor = {
   id: 'estelaRoja',
-  cantidad: 6, // <-- Más partículas por frame para que la cola no se corte al ir rápido
-  areaDispersion: [0.95, 0.95, 0.95], // <-- Cubre casi todo el diámetro (1.0) rodeando la esfera por todos sus lados
+  cantidad: 6, // mas particulas para que la estela se vea continua
+  areaDispersion: [0.95, 0.95, 0.95],
   vidaMin: 0.35,
   vidaMax: 0.65,
   velocidadMin: 1.2,
   velocidadMax: 2.8,
-  dispersion: 0.9, // <-- Mayor apertura radial para dar sensación de aura envolvente
-  tamanoInicial: 0.48, // <-- Partículas grandes que abrazan el contorno
-  tamanoFinal: 0.04,   // <-- Se estrecha formando la punta de la cola
+  dispersion: 0.9,
+  tamanoInicial: 0.48,
+  tamanoFinal: 0.04,
   gravedad: 0.8,
   arrastre: 2.5,
   reboteSuelo: false,
   elasticidad: 0,
-  fuerzaWander: 1.4, // <-- Movimiento ondulante alrededor del contorno
+  fuerzaWander: 1.4,
   modoSteering: 'ninguno',
 };
 
 export const PRESET_FUEGO_ARTIFICIAL_BASE: ConfiguracionEmisor = {
   id: 'fuegoRojo',
-  forma: 'anillo',      // <-- Activa el estallido circular
-  cantidad: 48,         // 48 puntos equidistantes forman un círculo 
-  // Sin areaDispersion: todas nacen exactamente en el mismo punto [x, y, z]
+  forma: 'anillo', // explosion en circulo
+  cantidad: 48,
   vidaMin: 5.0,
   vidaMax: 5.5,
-  velocidadMin: 9.0,    // Misma velocidad inicial para todas = radio uniforme
+  velocidadMin: 9.0,
   velocidadMax: 9.0,
   dispersion: 0,
   tamanoInicial: 0.45,
   tamanoFinal: 0.08,
-  gravedad: -3.8,       // El anillo se abre y desciende suavemente hacia el suelo
-  arrastre: 0.9,        // Frena la expansión para que alcance un radio máximo definido
-  reboteSuelo: true,    // Rebotan al tocar y = 0
+  gravedad: -3.8, // cae lento despues de abrirse
+  arrastre: 0.9,
+  reboteSuelo: true,
   elasticidad: 0.35,
-  fuerzaWander: 0,      // En 0 para no deformar la geometría del círculo
+  fuerzaWander: 0,
   modoSteering: 'ninguno',
 };
 
@@ -376,10 +376,70 @@ export const PRESET_HUMO_RUEDAS: ConfiguracionEmisor = {
   dispersion: 0.8,
   tamanoInicial: 0.16,
   tamanoFinal: 0.55,
-  gravedad: 0.55, // Sube suavemente desde el suelo
-  arrastre: 2.8,  // Frena rápido para quedarse formando una estela detrás
+  gravedad: 0.55, // sube despacio desde el suelo
+  arrastre: 2.8,
   reboteSuelo: false,
   elasticidad: 0,
   fuerzaWander: 0.5,
+  modoSteering: 'ninguno',
+};
+
+// estela celeste detras de la bala
+export const PRESET_ESTELA_PROYECTIL: ConfiguracionEmisor = {
+  id: 'estelaProyectil',
+  cantidad: 2,
+  areaDispersion: [0.12, 0.12, 0.12],
+  vidaMin: 0.35,
+  vidaMax: 0.65,
+  velocidadMin: 0.2,
+  velocidadMax: 0.8,
+  dispersion: 0.5,
+  tamanoInicial: 0.22,
+  tamanoFinal: 0.03,
+  gravedad: 0.25,
+  arrastre: 2.0,
+  reboteSuelo: false,
+  elasticidad: 0,
+  fuerzaWander: 0.6,
+  modoSteering: 'ninguno',
+};
+
+// burbujas cuando el tanque cae en la lava
+export const PRESET_BURBUJAS_LAVA: ConfiguracionEmisor = {
+  id: 'burbujasLava',
+  cantidad: 4,
+  areaDispersion: [2.2, 0.25, 2.2],
+  vidaMin: 0.45,
+  vidaMax: 0.9,
+  velocidadMin: 0.8,
+  velocidadMax: 2.2,
+  dispersion: 0.7,
+  tamanoInicial: 0.28,
+  tamanoFinal: 0.05,
+  gravedad: 1.8,
+  arrastre: 1.5,
+  reboteSuelo: false,
+  elasticidad: 0,
+  fuerzaWander: 1.2,
+  modoSteering: 'ninguno',
+};
+
+// vapor cuando el tanque se hunde en la lava
+export const PRESET_VAPOR_LAVA: ConfiguracionEmisor = {
+  id: 'humo',
+  cantidad: 3,
+  areaDispersion: [2.4, 0.3, 2.4],
+  vidaMin: 1.0,
+  vidaMax: 1.8,
+  velocidadMin: 1.4,
+  velocidadMax: 3.0,
+  dispersion: 0.8,
+  tamanoInicial: 0.45,
+  tamanoFinal: 1.5,
+  gravedad: 1.3,
+  arrastre: 1.8,
+  reboteSuelo: false,
+  elasticidad: 0,
+  fuerzaWander: 0.9,
   modoSteering: 'ninguno',
 };

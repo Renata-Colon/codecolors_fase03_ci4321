@@ -1,29 +1,31 @@
+// interpolacion
+
 import { vec3, vec4 } from 'gl-matrix'
 
-// acota un valor t al intervalo [0, 1] usando solo Math
+// limita el valor t entre 0 y 1
 export function saturar(t: number): number {
   return Math.max(0, Math.min(1, t))
 }
 
-// easeInOutSine: aceleracion y desaceleracion suave (ideal para camaras)
+// aceleracion y frenado suave
 export function easeInOutSine(t: number): number {
   const x = saturar(t)
   return -(Math.cos(Math.PI * x) - 1) / 2
 }
 
-// easeOutCubic: arranque rapido y frenado suave
+// arranque rapido y frenado suave
 export function easeOutCubic(t: number): number {
   const x = saturar(t)
   return 1 - Math.pow(1 - x, 3)
 }
 
-// easeInOutQuad: curva cuadratica simetrica 
+// curva cuadratica suave
 export function easeInOutQuad(t: number): number {
   const x = saturar(t)
   return x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2
 }
 
-// easeOutBack: ligero rebote al llegar al destino 
+// rebote ligero al final
 export function easeOutBack(t: number): number {
   const x = saturar(t)
   const c1 = 1.70158
@@ -31,7 +33,7 @@ export function easeOutBack(t: number): number {
   return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2)
 }
 
-// interpolacion escalar con funcion de easing arbitraria
+// interpola un numero usando una funcion de suavizado
 export function interpolarEscalar(
   inicio: number,
   fin: number,
@@ -42,7 +44,7 @@ export function interpolarEscalar(
   return inicio + (fin - inicio) * factor
 }
 
-// interpolacion no lineal de vectores 3D usando gl-matrix
+// interpola un vector 3d
 export function interpolarVec3(
   salida: vec3,
   inicio: vec3,
@@ -54,7 +56,7 @@ export function interpolarVec3(
   return vec3.lerp(salida, inicio, fin, factor)
 }
 
-// interpolacion no lineal de colores RGBA usando gl-matrix
+// interpola un color rgba
 export function interpolarColorRGBA(
   salida: vec4,
   colorInicio: vec4,

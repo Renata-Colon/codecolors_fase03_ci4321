@@ -1,5 +1,7 @@
+// main
+
 import { EstadoJuego, PuntaCanon, Particula } from './tipos'
-import { configurarCamara, MatricesCamara, modoCamara } from './camara'
+import { configurarCamara, MatricesCamara, modoCamara, activarShakeCamara } from './camara'
 import { ManejadorEntrada } from './entrada'
 import { MotorFisico, CajaAABB } from './fisica'
 import { createFixedFunction } from './vendor/ff/ff'
@@ -16,9 +18,12 @@ import {
   PRESET_ESTELA_ESFERA,
   PRESET_FUEGO_ARTIFICIAL_BASE,
   PRESET_HUMO_RUEDAS,
+  PRESET_ESTELA_PROYECTIL,
+  PRESET_BURBUJAS_LAVA,
+  PRESET_VAPOR_LAVA,
   } from './particulas'
 
-// contrato de la escena
+// interfaz de la escena
 export interface EscenaJuego {
   obtenerPuntaCanon: () => PuntaCanon
   fijarTransformacionTanque: (x: number, y: number, z: number, rotacionCuerpo: number, rotacionTorreta: number, inclinacion: number) => void
@@ -38,9 +43,10 @@ export interface EscenaJuego {
   obtenerEsferasLibres: () => { pos: [number, number, number], dirZ: number }[]
   alternarMensajeCielo: () => void
   obtenerPosicionesRuedas: () => [number, number, number][]
+  activarRetrocesoCanon?: () => void
 }
 
-// orquestador principal del juego
+// clase principal del juego
 export class OrquestadorJuego {
   public estado: EstadoJuego
   private matrices: MatricesCamara
@@ -65,6 +71,10 @@ export class OrquestadorJuego {
   }
   private posTanqueAnterior = { x: 0, z: 0, rot: 0 }
   private temporizadorHumoRuedas = 0
+  // controla cada cuanto sale humo detras de la bala
+  private temporizadorEstelaProyectil = 0
+  // controla cada cuanto salen burbujas cuando el tanque cae a la lava
+  private temporizadorHervidoLava = 0
 
   constructor(canvas: HTMLCanvasElement, escena: EscenaJuego, ff: any) {
     this.canvas = canvas
@@ -73,7 +83,7 @@ export class OrquestadorJuego {
     this.entrada = new ManejadorEntrada()
     this.fisica = new MotorFisico()
 
-    // estado inicial con nuevas variables de movimiento
+    // estado inicial del tanque y del nivel
     this.estado = {
       desplazamientoX: 0, desplazamientoY: 0, desplazamientoZ: 0, velocidadCaidaY: 0, rotacionCuerpo: 0, rotacionTorreta: 0,
       inclinacionCanon: 30, nivelFuerza: 1, puntaje: 0,
@@ -92,7 +102,7 @@ export class OrquestadorJuego {
     )
   }
 
-  // recalcular matrices de camara en cada frame con transicion suave
+  // actualiza la camara en cada frame
   private actualizarCamara(dt: number): void {
     const rotCuerpoRad = this.estado.rotacionCuerpo * (Math.PI / 180)
     const posTanque: [number, number, number] = [this.estado.desplazamientoX, 0.35 + this.estado.desplazamientoY, this.estado.desplazamientoZ]
@@ -130,6 +140,7 @@ export class OrquestadorJuego {
     }
     this.luzFuego.activa = false
     this.ff.disableLight(2)
+    this.ff.disableLight(3)
   }
 
   // bucle principal del juego
@@ -138,7 +149,7 @@ export class OrquestadorJuego {
     const dt = Math.min((ahora - this.ultimoTiempo) / 1000.0, this.DT_MAXIMO)
     this.ultimoTiempo = ahora
 
-    // fase uno procesar entradas
+    // leer teclas del jugador
     this.entrada.procesarEntrada(dt)
 
     // cambiar camara con tecla c
@@ -154,7 +165,7 @@ export class OrquestadorJuego {
       this.entrada.alternarTrayectoriaSolicitado = false
     }
 
-    // cambiar textura/color del caparazon con tecla v
+    // cambiar aspecto del caparazon con tecla v
     if (this.entrada.cambioColorSolicitado) {
       this.escena.alternarAspectoCaparazon()
       this.entrada.cambioColorSolicitado = false
@@ -164,109 +175,144 @@ export class OrquestadorJuego {
     if (this.entrada.disparoSolicitado) {
       const punta = this.escena.obtenerPuntaCanon()
       this.fisica.lanzar(this.estado, punta.posicion, punta.adelante)
-      // emitir brasas y humo desde la punta del canon
+      // temblor de camara y retroceso del canon al disparar
+      activarShakeCamara(0.18, 0.22)
+      this.escena.activarRetrocesoCanon?.()
+      // chispas y humo en la punta del canon
       this.sistemaParticulas.emitir(PRESET_BRASAS_DISPARO, punta.posicion, punta.adelante)
       this.sistemaParticulas.emitir(PRESET_HUMO_DISPARO, punta.posicion, punta.adelante)
       this.entrada.disparoSolicitado = false
     }
     
-   // Cuando se presiona +:
-if (this.entrada.alternarMensajeCieloSolicitado) {
-  this.escena.alternarMensajeCielo()
-  this.mensajeCieloActivo = !this.mensajeCieloActivo
-  this.temporizadorFuegos = 0 // Dispara el primero al instante
-  this.entrada.alternarMensajeCieloSolicitado = false
-}
+    // activa o desactiva el mensaje del cielo con +
+    if (this.entrada.alternarMensajeCieloSolicitado) {
+      this.escena.alternarMensajeCielo()
+      this.mensajeCieloActivo = !this.mensajeCieloActivo
+      this.temporizadorFuegos = 0
+      this.entrada.alternarMensajeCieloSolicitado = false
+    }
 
-// Mientras el mensaje esté activo, detonar fuegos artificiales periódicamente:
-if (this.mensajeCieloActivo) {
-  this.temporizadorFuegos -= dt
-  if (this.temporizadorFuegos <= 0) {
-    this.temporizadorFuegos = 1.1 // Un fuego artificial cada 1.1 segundos
+    // lanza fuegos artificiales mientras el mensaje este activo
+    if (this.mensajeCieloActivo) {
+      this.temporizadorFuegos -= dt
+      if (this.temporizadorFuegos <= 0) {
+        this.temporizadorFuegos = 1.1
 
-    const estilos = [
-      { id: 'fuegoRojo',    rgb: [1.0, 0.25, 0.25] as [number, number, number] },
-      { id: 'fuegoCyan',    rgb: [0.2, 0.90, 1.0]  as [number, number, number] },
-      { id: 'fuegoOro',     rgb: [1.0, 0.85, 0.25] as [number, number, number] },
-      { id: 'fuegoMagenta', rgb: [1.0, 0.30, 0.90] as [number, number, number] },
-    ]
-    const elegido = estilos[Math.floor(Math.random() * estilos.length)]
+        const estilos = [
+          { id: 'fuegoRojo',    rgb: [1.0, 0.25, 0.25] as [number, number, number] },
+          { id: 'fuegoCyan',    rgb: [0.2, 0.90, 1.0]  as [number, number, number] },
+          { id: 'fuegoOro',     rgb: [1.0, 0.85, 0.25] as [number, number, number] },
+          { id: 'fuegoMagenta', rgb: [1.0, 0.30, 0.90] as [number, number, number] },
+        ]
+        const elegido = estilos[Math.floor(Math.random() * estilos.length)]
 
-    // Posición aleatoria en el cielo alrededor del mensaje
-    const posExplosion: [number, number, number] = [
-      (Math.random() - 0.5) * 22,
-      20 + Math.random() * 7,
-      -4 + (Math.random() - 0.5) * 16,
-    ]
+        // posicion aleatoria en el cielo
+        const posExplosion: [number, number, number] = [
+          (Math.random() - 0.5) * 22,
+          20 + Math.random() * 7,
+          -4 + (Math.random() - 0.5) * 16,
+        ]
 
-    this.sistemaParticulas.emitir(
-      { ...PRESET_FUEGO_ARTIFICIAL_BASE, id: elegido.id },
-      posExplosion,
-      [0, 1, 0]
-    )
+        this.sistemaParticulas.emitir(
+          { ...PRESET_FUEGO_ARTIFICIAL_BASE, id: elegido.id },
+          posExplosion,
+          [0, 1, 0]
+        )
 
-    // Encender la luz puntual 2 en el lugar del estallido
-    this.luzFuego.activa = true
-    this.luzFuego.posicion = posExplosion
-    this.luzFuego.color = elegido.rgb
-    this.luzFuego.intensidad = 1.6
-  }
-}
+        // enciende la luz en el lugar de la explosion
+        this.luzFuego.activa = true
+        this.luzFuego.posicion = posExplosion
+        this.luzFuego.color = elegido.rgb
+        this.luzFuego.intensidad = 1.6
+      }
+    }
 
-// Actualizar la luz puntual 2 (destello que ilumina el suelo y el tanque y se desvanece)
-if (this.luzFuego.activa) {
-  this.luzFuego.intensidad = Math.max(0, this.luzFuego.intensidad - dt * 1.4)
-  if (this.luzFuego.intensidad > 0.01) {
-    const [r, g, b] = this.luzFuego.color
-    const k = this.luzFuego.intensidad
-    this.ff.enableLight(2)
-    this.ff.setLight(2, {
-      // w = 1.0 indica luz puntual posicionada en el espacio 3D
-      position: [this.luzFuego.posicion[0], this.luzFuego.posicion[1], this.luzFuego.posicion[2], 1.0],
-      ambient: [0, 0, 0, 1],
-      diffuse: [r * k, g * k, b * k, 1.0],
-      specular: [r * k, g * k, b * k, 1.0],
-    })
-  } else {
-    this.luzFuego.activa = false
-    this.ff.disableLight(2)
-  }
-}
+    // apaga poco a poco la luz de los fuegos artificiales
+    if (this.luzFuego.activa) {
+      this.luzFuego.intensidad = Math.max(0, this.luzFuego.intensidad - dt * 1.4)
+      if (this.luzFuego.intensidad > 0.01) {
+        const [r, g, b] = this.luzFuego.color
+        const k = this.luzFuego.intensidad
+        this.ff.enableLight(2)
+        this.ff.setLight(2, {
+          position: [this.luzFuego.posicion[0], this.luzFuego.posicion[1], this.luzFuego.posicion[2], 1.0],
+          ambient: [0, 0, 0, 1],
+          diffuse: [r * k, g * k, b * k, 1.0],
+          specular: [r * k, g * k, b * k, 1.0],
+        })
+      } else {
+        this.luzFuego.activa = false
+        this.ff.disableLight(2)
+      }
+    }
 
-    // fase dos actualizar fisica
+    // mover esferas libres y actualizar fisica
     this.escena.actualizarEsferaLibre(dt)
-    
 
-    // Emitir estela de fuego redonda detrás de cada esfera libre
+    // estela de fuego detras de cada esfera libre
     for (const esfera of this.escena.obtenerEsferasLibres()) {
-      // Emitimos directamente desde el centro de la esfera para que la envuelva
       const direccionCola: [number, number, number] = [0, 0.15, -esfera.dirZ]
       this.sistemaParticulas.emitir(PRESET_ESTELA_ESFERA, esfera.pos, direccionCola)
     }
     
     const cajasEsferas = this.escena.obtenerCajasEsferasLibres()
     
-    // 1. Guardamos qué objetivos estaban vivos antes de mover el proyectil
+    // guarda cuales objetivos estaban vivos antes de mover la bala
     const vivosAntes = this.estado.objetivos.map((obj) => obj.vivo)
     
     this.tiempoAcumulado += dt
+
+    // hace que la luz de la lava suba y baje de intensidad
+    const pulsoLava = 0.8 + 0.35 * Math.sin(this.tiempoAcumulado * 2.2)
+    this.ff.setLight(1, {
+      position: [0.0, -1.0, 0.0, 0.0],
+      ambient: [0.05 * pulsoLava, 0.01 * pulsoLava, 0.0, 1.0],
+      diffuse: [0.48 * pulsoLava, 0.17 * pulsoLava, 0.04 * pulsoLava, 1.0],
+      specular: [0.22 * pulsoLava, 0.08 * pulsoLava, 0.02 * pulsoLava, 1.0],
+    })
+
     const posicionesBase = this.escena.obtenerPosicionesObjetivos()
 
     for (let i = 0; i < this.estado.objetivos.length; i++) {
       const obj = this.estado.objetivos[i]
       if (!obj.vivo) continue
 
-        const yBase = posicionesBase[i].posicion[1]
-        const amplitud = 0.35   // Distancia que sube y baja desde su centro
-        const frecuencia = 2.5  // Velocidad del movimiento vertical
-        const desfase = i * 1.5 // Desfase para que no suban y bajen al mismo tiempo
+      const yBase = posicionesBase[i].posicion[1]
+      const amplitud = 0.35
+      const frecuencia = 2.5
+      const desfase = i * 1.5
 
-        obj.posicion[1] = yBase + Math.sin(this.tiempoAcumulado * frecuencia + desfase) * amplitud
-     }
+      obj.posicion[1] = yBase + Math.sin(this.tiempoAcumulado * frecuencia + desfase) * amplitud
+    }
     
-     this.fisica.actualizar(this.estado, dt, cajasEsferas)
+    this.fisica.actualizar(this.estado, dt, cajasEsferas)
+
+    // luz azul y estela detras de la bala mientras vuela
+    if (this.estado.proyectil.activo) {
+      const posBala = this.estado.proyectil.posicion
+      this.ff.enableLight(3)
+      this.ff.setLight(3, {
+        position: [posBala[0], posBala[1], posBala[2], 1.0],
+        ambient: [0.0, 0.05, 0.12, 1.0],
+        diffuse: [0.35, 0.8, 1.4, 1.0],
+        specular: [0.5, 0.9, 1.5, 1.0],
+      })
+
+      this.temporizadorEstelaProyectil -= dt
+      if (this.temporizadorEstelaProyectil <= 0) {
+        this.temporizadorEstelaProyectil = 0.018
+        const vel = this.estado.proyectil.velocidad
+        this.sistemaParticulas.emitir(
+          PRESET_ESTELA_PROYECTIL,
+          this.estado.proyectil.posicion,
+          [-vel[0] * 0.1, -vel[1] * 0.1, -vel[2] * 0.1]
+        )
+      }
+    } else {
+      this.ff.disableLight(3)
+    }
      
-     // Comprobar si el tanque avanzó, retrocedió o giró sobre el suelo
+    // revisa si el tanque se movio o giro en el suelo
     const dxTanque = this.estado.desplazamientoX - this.posTanqueAnterior.x
     const dzTanque = this.estado.desplazamientoZ - this.posTanqueAnterior.z
     const dRotTanque = Math.abs(this.estado.rotacionCuerpo - this.posTanqueAnterior.rot)
@@ -276,14 +322,14 @@ if (this.luzFuego.activa) {
     this.posTanqueAnterior.z = this.estado.desplazamientoZ
     this.posTanqueAnterior.rot = this.estado.rotacionCuerpo
 
-    // Emitir humo detrás de cada rueda mientras esté rodando en el suelo (desplazamientoY >= -0.05)
+    // saca humo en las ruedas cuando el tanque avanza sobre la plataforma
     if (seMovio && this.estado.desplazamientoY >= -0.05) {
       this.temporizadorHumoRuedas -= dt
       if (this.temporizadorHumoRuedas <= 0) {
-        this.temporizadorHumoRuedas = 0.025 // Intervalo para una estela continua sin saturar el pool
+        this.temporizadorHumoRuedas = 0.025
 
         const rotRad = this.estado.rotacionCuerpo * (Math.PI / 180)
-        // Vector opuesto al frente del tanque para que el humo salga ligeramente hacia atrás
+        // direccion contraria al frente del tanque
         const atrasX = Math.sin(rotRad)
         const atrasZ = Math.cos(rotRad)
 
@@ -293,22 +339,23 @@ if (this.luzFuego.activa) {
       }
     }
     
-    // 2. Si alguno pasó de vivo -> destruido en este frame, emitimos escombros y humo en su posición
+    // si un objetivo se destruye en este frame suelta escombros y humo
     for (let i = 0; i < this.estado.objetivos.length; i++) {
       const obj = this.estado.objetivos[i]
       if (vivosAntes[i] && !obj.vivo) {
+        // temblor fuerte al destruir una esfera
+        activarShakeCamara(0.35, 0.32)
         const estiloEscombro = i < 2 ? 'escombrosMorado' : 'escombrosVerde'
         this.sistemaParticulas.emitir({ ...PRESET_ESCOMBROS, id: estiloEscombro }, obj.posicion, [0, 1, 0])
         this.sistemaParticulas.emitir(PRESET_HUMO_IMPACTO, obj.posicion, [0, 1, 0])
         this.sistemaParticulas.emitir(PRESET_MAGIA_EXPLOSION, obj.posicion, [0, 1, 0])
       }
     }
-   
 
-    // emitir cenizas continuamente desde el nivel del mar de lava
+    // cenizas que suben desde la lava
     this.sistemaParticulas.emitir(PRESET_CENIZA_LAVA, [0, -1.1, 0], [0, 1, 0])
     
-    // emitir efecto de magia alrededor de cada objetivo vivo
+    // particulas de magia alrededor de los objetivos vivos
     for (const obj of this.estado.objetivos) {
       if (obj.vivo) {
         this.sistemaParticulas.emitir(PRESET_MAGIA, obj.posicion, [0, 1, 0])
@@ -316,6 +363,21 @@ if (this.luzFuego.activa) {
     }
     
     this.sistemaParticulas.actualizar(dt)
+
+    // burbujas y vapor cuando el tanque cae en la lava
+    if (this.estado.desplazamientoY <= -1.0 && this.estado.desplazamientoY > -5) {
+      this.temporizadorHervidoLava -= dt
+      if (this.temporizadorHervidoLava <= 0) {
+        this.temporizadorHervidoLava = 0.04
+        const posHervido: [number, number, number] = [
+          this.estado.desplazamientoX,
+          -1.15,
+          this.estado.desplazamientoZ,
+        ]
+        this.sistemaParticulas.emitir(PRESET_BURBUJAS_LAVA, posHervido, [0, 1, 0])
+        this.sistemaParticulas.emitir(PRESET_VAPOR_LAVA, posHervido, [0, 1, 0])
+      }
+    }
 
     if (this.estado.desplazamientoY <= -5) {
       this.reiniciar()
@@ -327,7 +389,7 @@ if (this.luzFuego.activa) {
       setTimeout(() => { this.reiniciar() }, 3000)
     }
 
-    // sincronizar estado con la escena
+    // actualiza los objetos de la escena y dibuja todo
     this.escena.actualizarObjetivos(this.estado.objetivos)
     this.escena.fijarTransformacionTanque(this.estado.desplazamientoX, this.estado.desplazamientoY, this.estado.desplazamientoZ, this.estado.rotacionCuerpo, this.estado.rotacionTorreta, this.estado.inclinacionCanon)
     this.escena.fijarIndicadorFuerza(this.estado.nivelFuerza)
@@ -336,13 +398,12 @@ if (this.luzFuego.activa) {
     this.actualizarCamara(dt)
 
     this.escena.fijarParticulas(this.sistemaParticulas.pool)
-    // fase tres renderizar
     this.escena.renderizar(this.matrices.vista as Float32Array, this.matrices.proyeccion as Float32Array)
     requestAnimationFrame(this.bucle.bind(this))
   }
 }
 
-// inicializacion al cargar el dom
+// inicia el juego cuando carga la pagina
 window.addEventListener('DOMContentLoaded', async () => {
   const canvas = document.getElementById('game-canvas') as HTMLCanvasElement
   canvas.width = window.innerWidth
@@ -351,12 +412,12 @@ window.addEventListener('DOMContentLoaded', async () => {
   if (!gl) { alert('tu navegador no soporta webgl2'); return }
   const ff = createFixedFunction(gl)
 
-  // configuracion inicial de iluminacion y material
+  // activa iluminacion
   ff.enable('lighting')
   ff.enable('colorMaterial')
   ff.setGlobalAmbient([0.32, 0.26, 0.24, 1.0])
 
-  // luz principal direccional desde arriba y al frente
+  // luz principal desde arriba
   ff.enableLight(0)
   ff.setLight(0, {
     position: [0.45, 0.85, 0.55, 0.0],
@@ -365,7 +426,7 @@ window.addEventListener('DOMContentLoaded', async () => {
     specular: [0.9, 0.85, 0.8, 1.0]
   })
 
-  // luz secundaria calida desde abajo simulando el resplandor de la lava
+  // luz naranja desde abajo por la lava
   ff.enableLight(1)
   ff.setLight(1, {
     position: [0.0, -1.0, 0.0, 0.0],
